@@ -11,7 +11,7 @@
     "build:trace": "vite build --debug"
   },
   "dependencies": {
-    "@convex-dev/auth": "0.0.86",
+    "@convex-dev/auth": "0.0.100",
     "@convex-dev/persistent-text-streaming": "0.3.3",
     "@icons-pack/react-simple-icons": "12.8.0",
     "@radix-ui/react-dialog": "1.1.11",
