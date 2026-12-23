@@ -9,6 +9,19 @@ export default function PWATestPanel() {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [cacheStatus, setCacheStatus] = useState<string>('checking');
 
+  const checkCacheStatus = async () => {
+    if ('caches' in window) {
+      try {
+        const cacheNames = await caches.keys();
+        setCacheStatus(cacheNames.length > 0 ? 'available' : 'empty');
+      } catch {
+        setCacheStatus('error');
+      }
+    } else {
+      setCacheStatus('not_supported');
+    }
+  };
+
   useEffect(() => {
     // Service Worker 등록 상태 확인
     if ('serviceWorker' in navigator) {
@@ -32,19 +45,6 @@ export default function PWATestPanel() {
       window.removeEventListener('offline', handleOffline);
     };
   }, []);
-
-  const checkCacheStatus = async () => {
-    if ('caches' in window) {
-      try {
-        const cacheNames = await caches.keys();
-        setCacheStatus(cacheNames.length > 0 ? 'available' : 'empty');
-      } catch {
-        setCacheStatus('error');
-      }
-    } else {
-      setCacheStatus('not_supported');
-    }
-  };
 
   const clearCache = async () => {
     if ('caches' in window) {

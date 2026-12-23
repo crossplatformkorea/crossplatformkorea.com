@@ -40,6 +40,9 @@ export default tseslint.config(
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      // The forms and dialogs here fill their state when a live query or a prop
+      // arrives, on purpose, so that later updates do not replace edits.
+      'react-hooks/set-state-in-effect': 'off',
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
       // All of these overrides ease getting into
       // TypeScript, and can be removed for stricter

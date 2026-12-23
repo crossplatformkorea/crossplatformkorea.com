@@ -7,17 +7,15 @@ const sent: Sent[] = [];
 let failWith: number | undefined;
 
 mock.module('web-push', () => ({
-  default: {
-    setVapidDetails: () => undefined,
-    sendNotification: async (
-      { endpoint }: { endpoint: string },
-      payload: string,
-      { TTL }: { TTL: number },
-    ) => {
-      expect(TTL).toBeLessThanOrEqual(3600);
-      if (failWith) throw Object.assign(new Error('gone'), { statusCode: failWith });
-      sent.push({ endpoint, payload: JSON.parse(payload) });
-    },
+  setVapidDetails: () => undefined,
+  sendNotification: async (
+    { endpoint }: { endpoint: string },
+    payload: string,
+    { TTL }: { TTL: number },
+  ) => {
+    expect(TTL).toBeLessThanOrEqual(3600);
+    if (failWith) throw Object.assign(new Error('gone'), { statusCode: failWith });
+    sent.push({ endpoint, payload: JSON.parse(payload) });
   },
 }));
 

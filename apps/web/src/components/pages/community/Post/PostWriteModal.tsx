@@ -230,7 +230,7 @@ export default function PostWriteModal({
     setTagInput('');
     setError(null);
     setIsPreviewMode(false);
-  }, [defaultCategory, isEditMode]);
+  }, [defaultCategory, isEditMode, setIsPreviewMode]);
 
   // Add cleanupUploadedFiles function
   const cleanupUploadedFiles = useCallback(async () => {

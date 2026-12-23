@@ -1,6 +1,6 @@
 import { Email } from '@convex-dev/auth/providers/Email';
 import { Resend as ResendAPI } from 'resend';
-import { alphabet, generateRandomString } from 'oslo/crypto';
+import { randomDigits } from './utils/otp';
 
 type Locale = 'en' | 'ko' | 'ja';
 
@@ -191,7 +191,7 @@ function createOtpProvider(locale: Locale) {
     apiKey: AUTH_RESEND_KEY,
     maxAge: 60 * 15,
     async generateVerificationToken() {
-      return generateRandomString(8, alphabet('0-9'));
+      return randomDigits(8);
     },
     async sendVerificationRequest(args: SendVerificationRequestArgs) {
       await sendOtpEmail(locale, args);

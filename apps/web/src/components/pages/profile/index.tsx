@@ -7,7 +7,8 @@ import { useAuthActions } from '@convex-dev/auth/react';
 import { devConsole, isImeComposing } from '@/lib/utils';
 import { userFacingErrorMessage } from '@/lib/errors';
 // Import translation utility for error messages
-import { LogOut, Globe, Link as LinkIcon, LucideLinkedin, ArrowLeft } from 'lucide-react';
+import { LogOut, Globe, Link as LinkIcon, ArrowLeft } from 'lucide-react';
+import LinkedinIcon from '@/components/uis/LinkedinIcon';
 // 브랜드 아이콘 가져오기
 import {
   SiGithub,
@@ -191,7 +192,7 @@ export default function ProfilePage() {
       } else if (hostname.includes('facebook.com')) {
         return <SiFacebook size={16} />;
       } else if (hostname.includes('linkedin.com')) {
-        return <LucideLinkedin className="w-4 h-4" />;
+        return <LinkedinIcon className="w-4 h-4" />;
       } else if (hostname.includes('instagram.com')) {
         return <SiInstagram size={16} />;
       } else if (hostname.includes('youtube.com') || hostname.includes('youtu.be')) {
