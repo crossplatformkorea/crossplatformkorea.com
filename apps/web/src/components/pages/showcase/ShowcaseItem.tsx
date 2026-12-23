@@ -59,12 +59,12 @@ export default function ShowcaseItem({
       variants={scrollRevealVariants}
       viewport={{ once: true, amount: 0.12 }}
     >
-      <div className="group relative aspect-[16/10] overflow-hidden border-b border-border/60 bg-muted/40">
+      <div className="group relative aspect-16/10 overflow-hidden border-b border-border/60 bg-muted/40">
         {showcase.imageUrl && !imageFailed ? (
           <img
             src={showcase.imageUrl}
             alt={showcase.title}
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none"
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:scale-none motion-reduce:transition-none"
             loading="lazy"
             decoding="async"
             onError={() => setImageFailed(true)}
@@ -75,14 +75,14 @@ export default function ShowcaseItem({
           </div>
         )}
         {showcase.featured && (
-          <span className="absolute right-3 top-3 rounded-lg border border-border/70 bg-background/95 px-3 py-1.5 text-xs font-medium backdrop-blur">
+          <span className="absolute right-3 top-3 rounded-lg border border-border/70 bg-background/95 px-3 py-1.5 text-xs font-medium backdrop-blur-sm">
             {t('showcase.featured')}
           </span>
         )}
       </div>
       <div className="flex flex-1 flex-col p-5 sm:p-6">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <span className="min-w-0 break-words text-xs text-muted-foreground">
+          <span className="min-w-0 wrap-break-word text-xs text-muted-foreground">
             {showcase.categoryName || showcase.category}
           </span>
           {isEditable && (
@@ -97,10 +97,10 @@ export default function ShowcaseItem({
             </Button>
           )}
         </div>
-        <h2 className="break-words text-xl font-semibold leading-snug tracking-[-0.035em]">
+        <h2 className="wrap-break-word text-xl font-semibold leading-snug tracking-[-0.035em]">
           {showcase.title}
         </h2>
-        <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-muted-foreground">
+        <p className="mt-3 whitespace-pre-wrap wrap-break-word text-sm leading-7 text-muted-foreground">
           {showcase.description}
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
@@ -149,7 +149,7 @@ export default function ShowcaseItem({
             {showcase.tags.slice(0, 3).map((tag, index) => (
               <span
                 key={index}
-                className="max-w-full break-words rounded-md bg-muted/50 px-2 py-1 text-xs text-muted-foreground"
+                className="max-w-full wrap-break-word rounded-md bg-muted/50 px-2 py-1 text-xs text-muted-foreground"
               >
                 #{tag}
               </span>
@@ -192,7 +192,7 @@ export default function ShowcaseItem({
               type="showcases"
               showCount
               size="sm"
-              className="!min-h-11 !min-w-11 shrink-0 !px-2"
+              className="min-h-11! min-w-11! shrink-0 px-2!"
             />
           </div>
         </div>

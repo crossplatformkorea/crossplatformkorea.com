@@ -17,7 +17,7 @@ const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
       <div className="relative group">
         <div className={cn(
           "absolute inset-0 rounded-md bg-primary/5 opacity-0",
-          "group-hover:opacity-100 transition-opacity duration-300 blur-sm -z-10"
+          "group-hover:opacity-100 transition-opacity duration-300 blur-xs -z-10"
         )}></div>
         <div className={cn(
           "absolute inset-0 rounded-md border border-primary/20 opacity-0",
@@ -26,9 +26,9 @@ const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         
         <select
           className={cn(
-            "w-full appearance-none p-2 pr-8 border border-input rounded-md bg-background/80 backdrop-blur-sm text-foreground",
-            "focus-visible:ring-offset-2 focus:ring-2 focus:ring-primary/50 focus:border-primary/30 focus:outline-none",
-            "transition-all duration-200 shadow-sm",
+            "w-full appearance-none p-2 pr-8 border border-input rounded-md bg-background/80 backdrop-blur-xs text-foreground",
+            "focus-visible:ring-offset-2 focus:ring-2 focus:ring-primary/50 focus:border-primary/30 focus:outline-hidden",
+            "transition-all duration-200 shadow-xs",
             "hover:shadow-md hover:shadow-primary/5",
             "group-hover:border-primary/40 group-hover:bg-background/90",
             className

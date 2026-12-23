@@ -207,7 +207,7 @@ export default function Comments({ postId, highlightCommentId }: CommentsProps) 
                 onChange={handleCommentChange}
                 onSubmit={handleSubmitComment}
                 placeholder={t('comments.writePlaceholder')}
-                className="p-3 focus:outline-none focus:ring-2 focus:ring-primary/50 dark:focus:ring-primary/30"
+                className="p-3 focus:outline-hidden focus:ring-2 focus:ring-primary/50 dark:focus:ring-primary/30"
                 disabled={isSubmitting}
                 rows={4}
                 maxLength={3000}
@@ -374,7 +374,7 @@ export default function Comments({ postId, highlightCommentId }: CommentsProps) 
                   <div className="ml-11 mb-2">
                     {' '}
                     {/* Increased from ml-10 to ml-11 to match new avatar spacing */}
-                    <p className="whitespace-pre-wrap break-words text-sm leading-7 text-foreground/90">
+                    <p className="whitespace-pre-wrap wrap-break-word text-sm leading-7 text-foreground/90">
                       {renderMentionsAndLinks(comment.content, {
                         onMentionClick: handleMentionClick,
                       })}

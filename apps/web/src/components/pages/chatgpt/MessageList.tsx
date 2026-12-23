@@ -33,7 +33,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
     return (
       <div className="h-full flex items-center justify-center p-6 bg-gray-50 dark:bg-zinc-900">
         <div className="text-center">
-          <div className="w-12 h-12 bg-gradient-to-br from-gray-500 to-gray-600 rounded-xl flex items-center justify-center mx-auto mb-3 opacity-50">
+          <div className="w-12 h-12 bg-linear-to-br from-gray-500 to-gray-600 rounded-xl flex items-center justify-center mx-auto mb-3 opacity-50">
             <span className="text-white font-bold">AI</span>
           </div>
           <p className="text-gray-600 dark:text-zinc-400">{t('chat.noConversations')}</p>
@@ -63,7 +63,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
               {/* Avatar */}
               <div
                 className={cn(
-                  'w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0',
+                  'w-8 h-8 rounded-full flex items-center justify-center shrink-0',
                   message.role === 'user'
                     ? 'bg-gray-300 dark:bg-zinc-600'
                     : 'bg-gray-600 dark:bg-zinc-700',
@@ -240,7 +240,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
                     </ReactMarkdown>
                   </div>
                 ) : (
-                  <div className="whitespace-pre-wrap break-words overflow-hidden">
+                  <div className="whitespace-pre-wrap wrap-break-word overflow-hidden">
                     {message.content}
                   </div>
                 )}

@@ -57,7 +57,7 @@ function AppCard({ app }: { app: CuratedApp }) {
           )}
         </div>
         <div className="min-w-0">
-          <h2 className="break-words text-xl font-semibold tracking-[-0.035em] text-foreground">
+          <h2 className="wrap-break-word text-xl font-semibold tracking-[-0.035em] text-foreground">
             {app.name}
           </h2>
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{app.publisher}</p>

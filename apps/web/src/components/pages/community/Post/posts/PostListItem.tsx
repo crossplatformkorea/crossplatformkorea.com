@@ -120,14 +120,14 @@ export default function PostListItem({
             <PostStatusBadge post={post} />
           </div>
           <div className="flex items-start gap-3">
-            <h3 className="min-w-0 flex-1 text-lg font-bold leading-snug tracking-[-0.035em] [overflow-wrap:anywhere] sm:text-2xl">
+            <h3 className="min-w-0 flex-1 text-lg font-bold leading-snug tracking-[-0.035em] wrap-anywhere sm:text-2xl sm:leading-8">
               {post.title}
             </h3>
             {!hasThumbnail && (
               <ArrowUpRight
                 size={18}
                 strokeWidth={1.5}
-                className="mt-1 hidden shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transform-none sm:block"
+                className="mt-1 hidden shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:translate-none sm:block"
                 aria-hidden="true"
               />
             )}
@@ -151,7 +151,7 @@ export default function PostListItem({
               alt=""
               loading="lazy"
               onError={() => setFailedThumbnail(post.thumbnail || null)}
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.035] motion-reduce:transform-none"
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.035] motion-reduce:scale-none"
             />
           </div>
         )}

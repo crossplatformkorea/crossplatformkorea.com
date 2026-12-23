@@ -172,7 +172,7 @@ export default function FeatureRequestDetailPage() {
       >
         <Link
           to="/feature-request"
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/20"
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-ring/20"
         >
           <ArrowLeft size={16} />
           {t('featureRequest.backToList')}
@@ -240,8 +240,8 @@ export default function FeatureRequestDetailPage() {
       <div className="py-6">
         <RequestRoadmap status={featureRequest.status} />
       </div>
-      <article className="article-body !pt-4">
-        <p className="whitespace-pre-wrap break-words text-base leading-8 text-foreground/85 sm:text-lg sm:leading-9">
+      <article className="article-body pt-4!">
+        <p className="whitespace-pre-wrap wrap-break-word text-base leading-8 text-foreground/85 sm:text-lg sm:leading-9">
           {featureRequest.description}
         </p>
       </article>
@@ -321,7 +321,7 @@ export default function FeatureRequestDetailPage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                      <span className="break-words text-sm font-semibold">
+                      <span className="wrap-break-word text-sm font-semibold">
                         {comment.author?.displayName || t('user.anonymousUser')}
                       </span>
                       <div className="flex items-center gap-2">
@@ -344,7 +344,7 @@ export default function FeatureRequestDetailPage() {
                         )}
                       </div>
                     </div>
-                    <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-7 text-foreground/80">
+                    <p className="mt-2 whitespace-pre-wrap wrap-break-word text-sm leading-7 text-foreground/80">
                       {comment.content}
                     </p>
                   </div>

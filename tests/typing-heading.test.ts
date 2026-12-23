@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import type { ReactNode } from 'react';
 import TypingHeading from '../apps/web/src/components/uis/TypingHeading';
 
-// The docs workspace uses React 18; render web components with the web workspace's React 19.
+// Resolve React from the web workspace, the copy its components use.
 const webRequire = createRequire(new URL('../apps/web/package.json', import.meta.url));
 const { createElement } = webRequire('react') as typeof import('react');
 const { renderToStaticMarkup } = webRequire('react-dom/server') as typeof import('react-dom/server');

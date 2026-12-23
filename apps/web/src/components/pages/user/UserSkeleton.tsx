@@ -114,7 +114,7 @@ export function UserSkeletonCompact() {
           className="flex items-center gap-3 p-3 bg-card/20 border border-border/30 rounded-lg"
         >
           {/* Avatar */}
-          <div className="w-10 h-10 bg-muted/40 rounded-full flex-shrink-0"></div>
+          <div className="w-10 h-10 bg-muted/40 rounded-full shrink-0"></div>
           
           {/* Content */}
           <div className="flex-1 space-y-2">
@@ -123,7 +123,7 @@ export function UserSkeletonCompact() {
           </div>
 
           {/* Action */}
-          <div className="w-16 h-6 bg-muted/30 rounded-md flex-shrink-0"></div>
+          <div className="w-16 h-6 bg-muted/30 rounded-md shrink-0"></div>
         </div>
       ))}
     </div>

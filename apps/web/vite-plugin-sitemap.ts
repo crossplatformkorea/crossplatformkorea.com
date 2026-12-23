@@ -2,7 +2,7 @@ import { Plugin } from 'vite';
 import fs from 'fs';
 import path from 'path';
 import { ConvexHttpClient } from 'convex/browser';
-import { api } from '../../convex/_generated/api';
+import { api } from '../../convex/_generated/api.js';
 
 interface SitemapOptions {
   hostname: string;

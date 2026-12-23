@@ -1,14 +1,39 @@
 import { defineConfig } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import { sitemapPlugin } from './vite-plugin-sitemap';
-import { rssPlugin } from './vite-plugin-rss';
+import { sitemapPlugin } from './vite-plugin-sitemap.ts';
+import { rssPlugin } from './vite-plugin-rss.ts';
+
+// Vendor code in its own files, so returning visitors only download application
+// code again after a deploy.
+const vendorGroups = Object.entries({
+  'react-vendor': ['react', 'react-dom', 'react-router', 'react-router-dom', 'scheduler'],
+  'convex-vendor': ['convex', '@convex-dev/auth'],
+  'ui-vendor': [
+    '@radix-ui',
+    'clsx',
+    'tailwind-merge',
+    'framer-motion',
+    'motion-dom',
+    'motion-utils',
+  ],
+  'icons-vendor': ['lucide-react', '@icons-pack/react-simple-icons'],
+  'i18n-vendor': ['i18next', 'react-i18next', 'date-fns'],
+  'markdown-vendor': ['react-markdown', 'rehype-raw', 'remark-breaks'],
+  'utils-vendor': ['zustand', 'sonner'],
+}).map(([name, packages]) => ({
+  name,
+  // Windows separates paths with a backslash.
+  test: new RegExp(`/node_modules/(?:${packages.join('|')})/`.replaceAll('/', '[\\\\/]')),
+}));
 
 // https://vite.dev/config/
 export default defineConfig({
   envDir: '../..',
   plugins: [
     react(),
+    tailwindcss(),
     sitemapPlugin({
       hostname: 'https://crossplatformkorea.com',
     }),
@@ -21,37 +46,19 @@ export default defineConfig({
   ],
   publicDir: 'public',
   resolve: {
+    // The docs app is in the same workspace, and two copies of React break hooks.
+    dedupe: ['react', 'react-dom'],
     alias: {
-      '@': path.resolve(__dirname, './src'),
-      '@convex': path.resolve(__dirname, '../../convex'),
+      '@': path.resolve(import.meta.dirname, './src'),
+      '@convex': path.resolve(import.meta.dirname, '../../convex'),
     },
   },
   build: {
     sourcemap: false, // Disable source maps for production
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          // Core React libraries
-          'react-vendor': ['react', 'react-dom', 'react-dom/client', 'react-router-dom'],
-
-          // The backend client. Kept out of the entry so returning visitors only
-          // download application code again after a deploy.
-          'convex-vendor': ['convex/react', '@convex-dev/auth/react'],
-
-          // UI and styling libraries
-          'ui-vendor': ['@radix-ui/react-dialog', 'clsx', 'tailwind-merge', 'framer-motion'],
-
-          // Icon libraries
-          'icons-vendor': ['lucide-react', '@icons-pack/react-simple-icons'],
-
-          // Internationalization and utilities
-          'i18n-vendor': ['i18next', 'react-i18next', 'date-fns'],
-
-          // Markdown processing
-          'markdown-vendor': ['react-markdown', 'rehype-raw', 'remark-breaks'],
-
-          // Other utilities
-          'utils-vendor': ['zustand', 'sonner'],
+        codeSplitting: {
+          groups: vendorGroups,
         },
       },
     },

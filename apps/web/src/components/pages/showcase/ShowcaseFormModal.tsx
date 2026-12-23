@@ -399,7 +399,7 @@ const ShowcaseFormModal = ({
                       'w-full rounded-md border px-4 py-2',
                       'border-input bg-background',
                       'text-foreground',
-                      'focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/40',
+                      'focus:border-ring focus:outline-hidden focus:ring-1 focus:ring-ring/40',
                     )}
                     required
                   >
@@ -429,7 +429,7 @@ const ShowcaseFormModal = ({
                     'w-full rounded-md border px-4 py-2',
                     'border-input bg-background',
                     'text-foreground',
-                    'focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/40',
+                    'focus:border-ring focus:outline-hidden focus:ring-1 focus:ring-ring/40',
                   )}
                   placeholder={t('showcase.form.titlePlaceholder')}
                   required
@@ -446,7 +446,7 @@ const ShowcaseFormModal = ({
                   <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <div className="flex">
-                  <div className="flex-shrink-0 flex items-center px-3 py-2 bg-muted/50 text-muted-foreground border border-input rounded-l-md">
+                  <div className="shrink-0 flex items-center px-3 py-2 bg-muted/50 text-muted-foreground border border-input rounded-l-md">
                     https://
                   </div>
                   <input
@@ -459,7 +459,7 @@ const ShowcaseFormModal = ({
                       'flex-1 rounded-r-md border border-l-0 px-4 py-2',
                       'border-input bg-background',
                       'text-foreground',
-                      'focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/40',
+                      'focus:border-ring focus:outline-hidden focus:ring-1 focus:ring-ring/40',
                     )}
                     placeholder="example.com/image.jpg"
                     required
@@ -502,7 +502,7 @@ const ShowcaseFormModal = ({
                     {t('showcase.form.websiteUrl')}
                   </label>
                   <div className="flex">
-                    <div className="flex-shrink-0 flex items-center px-3 py-2 bg-muted/50 text-muted-foreground border border-input rounded-l-md">
+                    <div className="shrink-0 flex items-center px-3 py-2 bg-muted/50 text-muted-foreground border border-input rounded-l-md">
                       https://
                     </div>
                     <input
@@ -515,7 +515,7 @@ const ShowcaseFormModal = ({
                         'flex-1 rounded-r-md border border-l-0 px-4 py-2',
                         'border-input bg-background',
                         'text-foreground',
-                        'focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/40',
+                        'focus:border-ring focus:outline-hidden focus:ring-1 focus:ring-ring/40',
                       )}
                       placeholder="example.com"
                     />
@@ -531,7 +531,7 @@ const ShowcaseFormModal = ({
                     {t('showcase.form.appStoreUrl')}
                   </label>
                   <div className="flex">
-                    <div className="flex-shrink-0 flex items-center px-3 py-2 bg-muted/50 text-muted-foreground border border-input rounded-l-md">
+                    <div className="shrink-0 flex items-center px-3 py-2 bg-muted/50 text-muted-foreground border border-input rounded-l-md">
                       https://
                     </div>
                     <input
@@ -544,7 +544,7 @@ const ShowcaseFormModal = ({
                         'flex-1 rounded-r-md border border-l-0 px-4 py-2',
                         'border-input bg-background',
                         'text-foreground',
-                        'focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/40',
+                        'focus:border-ring focus:outline-hidden focus:ring-1 focus:ring-ring/40',
                       )}
                       placeholder="apps.apple.com/app/..."
                     />
@@ -560,7 +560,7 @@ const ShowcaseFormModal = ({
                     {t('showcase.form.playStoreUrl')}
                   </label>
                   <div className="flex">
-                    <div className="flex-shrink-0 flex items-center px-3 py-2 bg-muted/50 text-muted-foreground border border-input rounded-l-md">
+                    <div className="shrink-0 flex items-center px-3 py-2 bg-muted/50 text-muted-foreground border border-input rounded-l-md">
                       https://
                     </div>
                     <input
@@ -573,7 +573,7 @@ const ShowcaseFormModal = ({
                         'flex-1 rounded-r-md border border-l-0 px-4 py-2',
                         'border-input bg-background',
                         'text-foreground',
-                        'focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/40',
+                        'focus:border-ring focus:outline-hidden focus:ring-1 focus:ring-ring/40',
                       )}
                       placeholder="play.google.com/store/apps/..."
                     />
@@ -616,7 +616,7 @@ const ShowcaseFormModal = ({
                 {/* 링크 추가 UI - 최대 3개까지만 허용 */}
                 {otherLinks.length < 3 && (
                   <div className="flex items-stretch">
-                    <div className="flex-shrink-0 flex items-center px-3 py-2 bg-muted/50 text-muted-foreground border border-input rounded-l-md">
+                    <div className="shrink-0 flex items-center px-3 py-2 bg-muted/50 text-muted-foreground border border-input rounded-l-md">
                       https://
                     </div>
                     <input
@@ -631,7 +631,7 @@ const ShowcaseFormModal = ({
                         'flex-1 border border-l-0 px-4 py-2',
                         'border-input bg-background',
                         'text-foreground',
-                        'focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/40',
+                        'focus:border-ring focus:outline-hidden focus:ring-1 focus:ring-ring/40',
                         'rounded-r-none',
                       )}
                       placeholder="example.com/page"
@@ -694,7 +694,7 @@ const ShowcaseFormModal = ({
                       'flex-1 rounded-l-md border px-4 py-2',
                       'border-input bg-background',
                       'text-foreground',
-                      'focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/40',
+                      'focus:border-ring focus:outline-hidden focus:ring-1 focus:ring-ring/40',
                     )}
                     placeholder={t('showcase.form.tagsPlaceholder')}
                   />
@@ -727,7 +727,7 @@ const ShowcaseFormModal = ({
                     'w-full rounded-md border px-4 py-2 resize-none',
                     'border-input bg-background',
                     'text-foreground',
-                    'focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring/40',
+                    'focus:border-ring focus:outline-hidden focus:ring-1 focus:ring-ring/40',
                   )}
                   placeholder={t('showcase.form.descriptionPlaceholder')}
                 />

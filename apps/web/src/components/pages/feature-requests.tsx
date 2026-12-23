@@ -267,16 +267,16 @@ export default function FeatureRequestsPage() {
                     </div>
                     <Link
                       to={`/feature-request/${request._id}`}
-                      className="group block rounded-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/20"
+                      className="group block rounded-sm focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-ring/20"
                     >
-                      <h2 className="flex items-start gap-3 text-lg font-semibold leading-snug tracking-[-0.03em] sm:text-xl">
-                        <span className="min-w-0 flex-1 break-words">{request.title}</span>
+                      <h2 className="flex items-start gap-3 text-lg font-semibold leading-snug tracking-[-0.03em] sm:text-xl sm:leading-7">
+                        <span className="min-w-0 flex-1 wrap-break-word">{request.title}</span>
                         <ArrowUpRight
                           size={18}
-                          className="mt-1 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transform-none"
+                          className="mt-1 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:translate-none"
                         />
                       </h2>
-                      <p className="mt-2 line-clamp-2 break-words text-sm leading-6 text-muted-foreground">
+                      <p className="mt-2 line-clamp-2 wrap-break-word text-sm leading-6 text-muted-foreground">
                         {request.description}
                       </p>
                     </Link>

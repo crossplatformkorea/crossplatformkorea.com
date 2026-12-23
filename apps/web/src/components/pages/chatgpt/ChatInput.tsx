@@ -58,7 +58,7 @@ export function ChatInput({
   }, [message]);
 
   return (
-    <div className="p-4 border-t border-gray-200 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-900 flex-shrink-0">
+    <div className="p-4 border-t border-gray-200 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-900 shrink-0">
       {/* Error message */}
       {error && (
         <div
@@ -88,7 +88,7 @@ export function ChatInput({
               'w-full p-3 pr-12 rounded-xl resize-none overflow-hidden',
               'bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700',
               'text-gray-900 dark:text-zinc-200 placeholder-gray-500 dark:placeholder-zinc-400',
-              'focus:outline-none focus:ring-2 focus:ring-gray-400 dark:focus:ring-zinc-600 focus:border-gray-400 dark:focus:border-zinc-600',
+              'focus:outline-hidden focus:ring-2 focus:ring-gray-400 dark:focus:ring-zinc-600 focus:border-gray-400 dark:focus:border-zinc-600',
               'disabled:opacity-50 disabled:cursor-not-allowed',
               'transition-colors duration-200'
             )}
@@ -118,7 +118,7 @@ export function ChatInput({
             onClick={() => setIsApiKeyDialogOpen(true)}
             variant="outline"
             size="sm"
-            className="px-3 flex-shrink-0 border-gray-300 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800"
+            className="px-3 shrink-0 border-gray-300 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800"
           >
             {t('chat.apiKey.configure')}
           </Button>

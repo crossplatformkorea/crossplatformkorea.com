@@ -30,7 +30,7 @@ export default function UserStats({ userId, className }: UserStatsProps) {
         <div key={title} className="stat-tile flex items-center gap-3">
           <Icon size={16} className="hidden text-primary sm:block" />
           <div>
-            <strong className="block text-xl font-semibold leading-none sm:text-2xl">
+            <strong className="block text-xl font-semibold leading-none sm:text-2xl sm:leading-8">
               {value}
             </strong>
             <span className="mt-1 block text-xs text-muted-foreground">{title}</span>

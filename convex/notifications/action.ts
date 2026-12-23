@@ -3,7 +3,7 @@
 import { action, internalAction, ActionCtx } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { v } from 'convex/values';
-import webpush from 'web-push';
+import { sendNotification, setVapidDetails } from 'web-push';
 import { getAuthUserId } from '@convex-dev/auth/server';
 
 // VAPID 키 설정 (환경 변수에서 가져오기)
@@ -15,7 +15,7 @@ const vapidDetails = {
 
 // 웹 푸시 설정
 if (vapidDetails.publicKey && vapidDetails.privateKey) {
-  webpush.setVapidDetails(vapidDetails.subject, vapidDetails.publicKey, vapidDetails.privateKey);
+  setVapidDetails(vapidDetails.subject, vapidDetails.publicKey, vapidDetails.privateKey);
 }
 
 // 특정 사용자에게 푸시 알림 전송
@@ -75,7 +75,7 @@ export const sendPushNotification = internalAction({
             },
           };
 
-          return webpush.sendNotification(pushSubscription, payload, { TTL: PUSH_TTL_SECONDS });
+          return sendNotification(pushSubscription, payload, { TTL: PUSH_TTL_SECONDS });
         }),
       );
 

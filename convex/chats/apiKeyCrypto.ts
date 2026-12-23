@@ -13,7 +13,7 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
-function fromBase64(text: string): Uint8Array {
+function fromBase64(text: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 }
 
@@ -27,7 +27,7 @@ async function importSecret(): Promise<CryptoKey> {
   return await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
 
-function cipher(iv: Uint8Array, userId: string) {
+function cipher(iv: Uint8Array<ArrayBuffer>, userId: string) {
   return { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(userId) };
 }
 

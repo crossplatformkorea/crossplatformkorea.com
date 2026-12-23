@@ -26,28 +26,27 @@
     "@convex-dev/auth": "0.0.100",
     "@convex-dev/persistent-text-streaming": "0.3.5",
     "convex": "1.52.0",
-    "oslo": "1.2.1",
-    "resend": "4.4.0",
-    "web-push": "3.6.7"
+    "resend": "6.51.1",
+    "web-push": "4.0.0"
   },
   "overrides": {
     "@types/react": "19.3.4"
   },
   "devDependencies": {
-    "@eslint/js": "9.39.5",
-    "@types/node": "22.14.1",
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.8",
     "@types/web-push": "3.6.4",
     "convex-test": "0.0.76",
     "dotenv": "18.0.10",
-    "eslint": "9.39.5",
-    "eslint-plugin-react-hooks": "5.2.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.8",
-    "globals": "16.0.0",
+    "globals": "17.15.1",
     "husky": "9.1.7",
-    "lint-staged": "16.2.7",
+    "lint-staged": "16.4.0",
     "npm-run-all": "4.1.5",
     "prettier": "3.10.3",
-    "typescript": "5.8.3",
+    "typescript": "6.0.3",
     "typescript-eslint": "8.77.0"
   },
   "lint-staged": {

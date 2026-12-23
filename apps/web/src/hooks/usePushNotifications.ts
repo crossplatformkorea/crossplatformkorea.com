@@ -81,7 +81,7 @@ export const usePushNotifications = () => {
       return permission === 'granted';
     } catch (error) {
       console.error('권한 요청 실패:', error);
-      throw new Error('노티피케이션 권한을 얻을 수 없습니다.');
+      throw new Error('노티피케이션 권한을 얻을 수 없습니다.', { cause: error });
     }
   }, [isSupported]);
 
@@ -287,7 +287,7 @@ export const usePushNotifications = () => {
 };
 
 // 유틸리티 함수들
-function urlBase64ToUint8Array(base64String: string): Uint8Array {
+function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   try {
     // 입력값 검증
     if (!base64String || typeof base64String !== 'string') {
@@ -352,11 +352,13 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
     if (error instanceof DOMException && error.name === 'InvalidCharacterError') {
       throw new Error(
         'VAPID 키에 잘못된 Base64 문자가 포함되어 있습니다. 환경변수를 확인해주세요.',
+        { cause: error },
       );
     }
 
     throw new Error(
       `VAPID key conversion failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      { cause: error },
     );
   }
 }

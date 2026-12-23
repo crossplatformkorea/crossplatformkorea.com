@@ -51,7 +51,7 @@ export default function SignOut() {
               'border border-red-200/20',
             )}
           >
-            <pre className="whitespace-pre-wrap break-words w-full font-sans">{error}</pre>
+            <pre className="whitespace-pre-wrap wrap-break-word w-full font-sans">{error}</pre>
           </div>
         )}
 

@@ -77,7 +77,7 @@ export default function ProfileDetails({
                       })}
                       value={link.replace(/^https?:\/\//i, '')}
                       onChange={(e) => updateSocialLink(index, e.target.value)}
-                      className="flex-1 min-w-0 pl-0 pr-3 py-2 bg-transparent border-none outline-none"
+                      className="flex-1 min-w-0 pl-0 pr-3 py-2 bg-transparent border-none"
                     />
                   </div>
                 </div>

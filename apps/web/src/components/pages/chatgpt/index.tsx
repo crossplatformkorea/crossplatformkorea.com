@@ -275,11 +275,11 @@ export default function ChatGptPage() {
         <div
           className={cn(
             'absolute inset-y-0 right-0 z-20 w-72 max-w-full md:static',
-            'border-l border-gray-200 dark:border-zinc-800 flex-col bg-gray-50 dark:bg-zinc-900 flex-shrink-0 h-full',
+            'border-l border-gray-200 dark:border-zinc-800 flex-col bg-gray-50 dark:bg-zinc-900 shrink-0 h-full',
             isSidebarOpen ? 'flex' : 'hidden md:flex',
           )}
         >
-          <div className="p-4 border-b border-gray-200 dark:border-zinc-800 flex-shrink-0">
+          <div className="p-4 border-b border-gray-200 dark:border-zinc-800 shrink-0">
             <div className="flex items-center justify-between mb-4">
               <TypingHeading className="text-lg font-bold text-gray-900 dark:text-white">
                 <span className="inline-flex items-center gap-2">

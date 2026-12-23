@@ -20,7 +20,7 @@ export default function SignInAction({
       className={buttonStyles({
         variant: 'outline',
         className: cn(
-          'inline-grid h-auto min-h-11 min-w-[12.5rem] max-w-full grid-cols-[1rem_minmax(0,auto)] gap-2 motion-reduce:transition-none',
+          'inline-grid h-auto min-h-11 min-w-50 max-w-full grid-cols-[1rem_minmax(0,auto)] gap-2 motion-reduce:transition-none',
           className,
         ),
       })}

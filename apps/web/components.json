@@ -4,7 +4,7 @@
   "rsc": false,
   "tsx": true,
   "tailwind": {
-    "config": "tailwind.config.js",
+    "config": "",
     "css": "src/index.css",
     "baseColor": "slate",
     "cssVariables": true,
@@ -34,7 +34,7 @@
             },
             "header": {
               "layout": "row",
-              "code": "<header className={cn(\"flex items-center justify-between\", \"h-[90px] flex-shrink-0 px-6 relative z-10\")}>"
+              "code": "<header className={cn(\"flex items-center justify-between\", \"h-[90px] shrink-0 px-6 relative z-10\")}>"
             },
             "mainContent": {
               "layout": "remaining space",
@@ -60,7 +60,7 @@
         },
         "classGrouping": {
           "description": "Group related Tailwind classes with the `cn()` utility and use comments to identify each group.",
-          "example": "<button className={cn(\"flex justify-center items-center relative\", \"w-full py-3 rounded-lg\", \"bg-gradient-to-r from-primary to-primary/90\", \"text-primary-foreground font-medium\", \"shadow-lg shadow-primary/20\", \"hover:from-primary/90 hover:to-primary/80\", \"disabled:opacity-50 disabled:cursor-not-allowed\", \"transition-all\", className)} {...props} />"
+          "example": "<button className={cn(\"flex justify-center items-center relative\", \"w-full py-3 rounded-lg\", \"bg-linear-to-r from-primary to-primary/90\", \"text-primary-foreground font-medium\", \"shadow-lg shadow-primary/20\", \"hover:from-primary/90 hover:to-primary/80\", \"disabled:opacity-50 disabled:cursor-not-allowed\", \"transition-all\", className)} {...props} />"
         },
         "stateBasedClasses": {
           "description": "Group state-based classes separately for better readability.",
@@ -87,13 +87,13 @@
         "gradients": {
           "description": "Use subtle gradients for backgrounds and buttons.",
           "examples": [
-            "<div className=\"bg-gradient-to-b from-background to-background/95\"></div>",
-            "<button className=\"bg-gradient-to-r from-primary to-primary/90\"></button>"
+            "<div className=\"bg-linear-to-b from-background to-background/95\"></div>",
+            "<button className=\"bg-linear-to-r from-primary to-primary/90\"></button>"
           ]
         },
         "animationEffects": {
           "description": "Create overlay effects with absolute positioning.",
-          "example": "<button className=\"relative overflow-hidden group\"><span aria-hidden=\"true\" className={cn(\"absolute inset-0 w-full h-full -translate-x-full pointer-events-none\", \"bg-gradient-to-r from-transparent via-white/10 to-transparent\", \"group-hover:animate-shimmer\")} /><span className=\"relative z-10 px-2\">Click me</span></button>"
+          "example": "<button className=\"relative overflow-hidden group\"><span aria-hidden=\"true\" className={cn(\"absolute inset-0 w-full h-full -translate-x-full pointer-events-none\", \"bg-linear-to-r from-transparent via-white/10 to-transparent\", \"group-hover:animate-shimmer\")} /><span className=\"relative z-10 px-2\">Click me</span></button>"
         }
       },
       "responsiveDesignGuidelines": {
