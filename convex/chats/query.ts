@@ -1,12 +1,26 @@
 import { v } from 'convex/values';
-import { query, internalQuery } from '../_generated/server';
+import { query, internalQuery, type QueryCtx } from '../_generated/server';
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { PersistentTextStreaming, StreamId } from "@convex-dev/persistent-text-streaming";
 import { components } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
 
 const persistentTextStreaming = new PersistentTextStreaming(
   components.persistentTextStreaming
 );
+
+async function isStreamOwner(
+  ctx: QueryCtx,
+  streamId: string,
+  userId: Id<'users'>,
+): Promise<boolean> {
+  const message = await ctx.db
+    .query('messages')
+    .withIndex('by_stream', (q) => q.eq('streamId', streamId))
+    .first();
+  const conversation = message ? await ctx.db.get(message.conversationId) : null;
+  return conversation?.userId === userId;
+}
 
 export const getConversations = query({
   args: {},
@@ -105,12 +119,7 @@ export const getChatBody = query({
   handler: async (ctx, args) => {
     // Chats are private: only the conversation's owner may read a stream.
     const userId = await getAuthUserId(ctx);
-    const message = await ctx.db
-      .query('messages')
-      .withIndex('by_stream', (q) => q.eq('streamId', args.streamId))
-      .first();
-    const conversation = message ? await ctx.db.get(message.conversationId) : null;
-    if (!userId || conversation?.userId !== userId) {
+    if (!userId || !(await isStreamOwner(ctx, args.streamId, userId))) {
       return { text: "", status: "error" as const };
     }
 
@@ -124,23 +133,14 @@ export const getChatBody = query({
   },
 });
 
+/**
+ * A stored key never leaves the server. Tabs opened before that change still
+ * call this and only need an answer; remove it once they are gone.
+ */
 export const getApiKey = query({
   args: {},
   returns: v.union(v.string(), v.null()),
-  handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) return null;
-
-    const apiKeyDoc = await ctx.db
-      .query('apiKeys')
-      .withIndex('by_user', (q) => q.eq('userId', userId))
-      .first();
-
-    if (!apiKeyDoc) return null;
-
-    // Simple decoding using atob (browser-compatible base64 decoding)
-    return atob(apiKeyDoc.encryptedKey);
-  },
+  handler: async () => null,
 });
 
 export const hasApiKey = query({
@@ -195,6 +195,13 @@ export const getApiKeyByUserId = internalQuery({
       .withIndex('by_user', (q) => q.eq('userId', args.userId))
       .first();
   },
+});
+
+/** Whether this member owns the conversation a stream belongs to. */
+export const ownsStream = internalQuery({
+  args: { streamId: v.string(), userId: v.id('users') },
+  returns: v.boolean(),
+  handler: async (ctx, args) => await isStreamOwner(ctx, args.streamId, args.userId),
 });
 
 export const getMessageByStreamId = internalQuery({

@@ -181,7 +181,8 @@ validated against existing documents and refused, and even if it went through,
 the older `returns` validators would throw on every row carrying the field. To
 roll back past such a change, go _forward_ — a commit that keeps the field in
 the schema and validators but reverts the behaviour. This applies today to
-`userProfiles.displayNameLower` (#22) and `posts.publishedAt`.
+`userProfiles.displayNameLower` (#22), `posts.publishedAt` and
+`pushSubscriptions.sessionId`.
 
 Two in-repo examples, both times the field reached the data without reaching the
 validator:
@@ -232,14 +233,38 @@ dashboard with the post's `postId`, `title`, `content` and `category`. Only
 those: a job that ran before the rollback landed has already announced its
 post, and Slack cannot take a duplicate back.
 
-A failed job also created none of its post's mention notifications. They are
-in-app only; to recreate them for a failed job, or for a post the #29 note above
+A failed job also created none of its post's mention notifications. Recreating
+one also sends it to the browsers its recipient subscribed. To recreate them
+for a failed job, or for a post the #29 note above
 names, skip the post unless it is still public. If
 `posts/announce:notifyMentionedUsers` is deployed, run it with the post's
 `postId`: it checks both that and who is already notified. Otherwise run
 `notifications/mutation:createNotification` once per mentioned user other than
 the author, skipping anyone who already holds a `MENTIONED` notification for
 the post without a `commentId`.
+
+## The key that encrypts members' OpenAI keys
+
+`apiKeys.encryptedKey` is encrypted with `CHAT_KEY_SECRET`, a variable on the
+Convex deployment. Three things follow:
+
+- Set it before this code reaches a deployment. Without it, members cannot save
+  a key or chat, and see only a general error.
+- Changing it makes every stored key unreadable. Members then see a message
+  asking them to enter their key again; nothing else breaks.
+- Keys stored before the encryption was added are plain base64 until this has
+  run once. It reports counts only and is safe to repeat:
+
+  ```bash
+  bunx convex run chats/migrations:encryptApiKeys --prod
+  ```
+
+**Do not roll Convex back past the commit that added this; fix forward.** The
+older `getApiKey` cannot decode an encrypted key and throws, which takes down
+`/chatgpt` for everyone who has one. The same commit writes
+`pushSubscriptions.sessionId`, so the older schema is refused anyway. Rolling
+back Hosting alone is safe, except that the older page sends no sign-in token
+and every new chat message stays unanswered until Hosting moves forward again.
 
 ## Previews
 
@@ -269,7 +294,7 @@ Two things to expect before turning it on:
   is the trade for it no longer lying about the backend.
 - It also starts with no environment variables beyond the project's preview
   defaults. The backend reads `AUTH_RESEND_KEY`, `VAPID_PRIVATE_KEY`,
-  `VAPID_SUBJECT`, `SITE_URL`, the GitHub OAuth credentials and the
+  `VITE_VAPID_PUBLIC_KEY`, `VAPID_SUBJECT`, `CHAT_KEY_SECRET`, `SITE_URL`, the GitHub OAuth credentials and the
   `@convex-dev/auth` JWT keys; `convex deploy` succeeds without them and
   sign-in then fails at runtime. Set preview defaults in the Convex dashboard
   first.

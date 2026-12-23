@@ -20,7 +20,7 @@ export type Backend = ReturnType<typeof createBackend>;
 /** Add a member and return their id with a client signed in as them. */
 export async function addMember(t: Backend, name: string) {
   const email = `${name.toLowerCase()}@example.com`;
-  const userId = await t.run(async (ctx) => {
+  const { userId, sessionId } = await t.run(async (ctx) => {
     const id = await ctx.db.insert('users', { email, name });
     await ctx.db.insert('userProfiles', {
       userId: id,
@@ -30,9 +30,13 @@ export async function addMember(t: Backend, name: string) {
       displayNameLower: name.toLowerCase(),
       locale: 'en',
     });
-    return id;
+    const sessionId = await ctx.db.insert('authSessions', {
+      userId: id,
+      expirationTime: Date.now() + 60_000,
+    });
+    return { userId: id, sessionId };
   });
-  return { userId, as: t.withIdentity({ subject: `${userId}|session` }) };
+  return { userId, sessionId, as: t.withIdentity({ subject: `${userId}|${sessionId}` }) };
 }
 
 export const postFields = {

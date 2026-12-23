@@ -5,6 +5,7 @@ import { paginationOptsValidator } from 'convex/server';
 import { getNotificationTypeValidator } from '../utils';
 import { localizeNotification } from './localize';
 import { clampLimit } from '../validators';
+import { liveSubscriptions } from './subscriptions';
 
 const UNREAD_COUNT_LIMIT = 100;
 
@@ -266,11 +267,7 @@ export const getActivePushSubscriptions = internalQuery({
     }),
   ),
   handler: async (ctx, args) => {
-    const subscriptions = await ctx.db
-      .query('pushSubscriptions')
-      .withIndex('by_userId', (q) => q.eq('userId', args.userId))
-      .filter((q) => q.eq(q.field('isActive'), true))
-      .collect();
+    const subscriptions = await liveSubscriptions(ctx, args.userId);
 
     return subscriptions.map((sub) => ({
       _id: sub._id,
@@ -284,22 +281,23 @@ export const getActivePushSubscriptions = internalQuery({
 
 // 사용자의 푸시 구독 상태 조회 (공개용)
 export const getUserPushSubscriptionStatus = query({
-  args: {},
+  args: {
+    // Limits the answer to one browser; without it any of the member's counts.
+    endpoint: v.optional(v.string()),
+  },
   returns: v.object({
     hasSubscriptions: v.boolean(),
     subscriptionCount: v.number(),
   }),
-  handler: async (ctx, _args) => {
+  handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) {
       return { hasSubscriptions: false, subscriptionCount: 0 };
     }
 
-    const subscriptions = await ctx.db
-      .query('pushSubscriptions')
-      .withIndex('by_userId', (q) => q.eq('userId', userId))
-      .filter((q) => q.eq(q.field('isActive'), true))
-      .collect();
+    const subscriptions = (await liveSubscriptions(ctx, userId)).filter(
+      ({ endpoint }) => args.endpoint === undefined || endpoint === args.endpoint,
+    );
 
     return {
       hasSubscriptions: subscriptions.length > 0,

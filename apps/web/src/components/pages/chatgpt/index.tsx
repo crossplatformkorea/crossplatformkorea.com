@@ -33,8 +33,6 @@ export default function ChatGptPage() {
 
   const hasApiKey = useQuery(api.chats.query.hasApiKey, isAuthenticated ? {} : 'skip');
 
-  const existingApiKey = useQuery(api.chats.query.getApiKey, isAuthenticated ? {} : 'skip');
-
   const messages = useQuery(
     api.chats.query.getMessages,
     selectedConversationId && isAuthenticated ? { conversationId: selectedConversationId } : 'skip',
@@ -52,6 +50,7 @@ export default function ChatGptPage() {
   const sendMessage = useMutation(api.chats.mutation.sendMessage);
   const deleteConversation = useMutation(api.chats.mutation.deleteConversation);
   const storeApiKey = useMutation(api.chats.mutation.storeApiKey);
+  const deleteApiKey = useMutation(api.chats.mutation.deleteApiKey);
 
   // Auto-select first conversation
   useEffect(() => {
@@ -331,7 +330,8 @@ export default function ChatGptPage() {
           setIsApiKeyDialogOpen(false);
         }}
         onStoreApiKey={storeApiKey}
-        existingApiKey={existingApiKey}
+        onDeleteApiKey={() => deleteApiKey({})}
+        hasApiKey={hasApiKey === true}
       />
     </div>
   );

@@ -4,6 +4,7 @@ import { getAuthUserId } from '@convex-dev/auth/server';
 import { PersistentTextStreaming } from "@convex-dev/persistent-text-streaming";
 import { components } from "../_generated/api";
 import { ErrorCode } from '../constants';
+import { encryptApiKey } from './apiKeyCrypto';
 
 const persistentTextStreaming = new PersistentTextStreaming(
   components.persistentTextStreaming
@@ -121,6 +122,22 @@ export const markStreamComplete = internalMutation({
   },
 });
 
+/** Ends a message whose stream is over but was never marked complete. */
+export const finishStream = internalMutation({
+  args: { streamId: v.string(), finalContent: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const message = await ctx.db
+      .query('messages')
+      .withIndex('by_stream', (q) => q.eq('streamId', args.streamId))
+      .first();
+    if (message?.isStreaming) {
+      await ctx.db.patch(message._id, { isStreaming: false, content: args.finalContent });
+    }
+    return null;
+  },
+});
+
 export const storeApiKey = mutation({
   args: { apiKey: v.string() },
   returns: v.null(),
@@ -129,12 +146,12 @@ export const storeApiKey = mutation({
     if (!userId) throw new Error('Not authenticated');
 
     // Validate API key format
-    if (!args.apiKey.trim().startsWith('sk-')) {
+    const apiKey = args.apiKey.trim();
+    if (!/^sk-[\x21-\x7e]+$/.test(apiKey)) {
       throw new ConvexError(ErrorCode.API_KEY_INVALID_FORMAT);
     }
 
-    // Simple encoding using btoa (browser-compatible base64 encoding)
-    const encoded = btoa(args.apiKey.trim());
+    const encryptedKey = await encryptApiKey(apiKey, userId);
     const now = new Date().toISOString();
 
     const existing = await ctx.db
@@ -143,15 +160,31 @@ export const storeApiKey = mutation({
       .first();
 
     if (existing) {
-      await ctx.db.patch(existing._id, { encryptedKey: encoded });
+      await ctx.db.patch(existing._id, { encryptedKey });
     } else {
       await ctx.db.insert('apiKeys', {
         userId,
-        encryptedKey: encoded,
+        encryptedKey,
         createdAt: now,
       });
     }
 
+    return null;
+  },
+});
+
+export const deleteApiKey = mutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error('Not authenticated');
+
+    const stored = await ctx.db
+      .query('apiKeys')
+      .withIndex('by_user', (q) => q.eq('userId', userId))
+      .collect();
+    for (const row of stored) await ctx.db.delete(row._id);
     return null;
   },
 });

@@ -747,7 +747,9 @@
       "placeholder": "Enter your OpenAI API key",
       "save": "Save API Key",
       "missing": "Please configure your OpenAI API key first",
-      "sessionNotice": "Your API key is stored on our server and linked to your account. We recommend a dedicated key with a spending limit.",
+      "savedPlaceholder": "A key is saved. Enter a new one to replace it",
+      "delete": "Delete key",
+      "sessionNotice": "Your API key is encrypted on our server and linked to your account. It is never shown again. We recommend a dedicated key with a spending limit.",
       "configure": "Configure"
     },
     "errors": {
@@ -759,7 +761,8 @@
       "rateLimitExceeded": "OpenAI API rate limit exceeded. Please try again later.",
       "insufficientCredits": "Insufficient OpenAI credits. Please add credits to your account.",
       "invalidApiKeyFormat": "Invalid API key format. API key should start with 'sk-'",
-      "failedToSaveApiKey": "We couldn't save the API key. Please try again."
+      "failedToSaveApiKey": "We couldn't save the API key. Please try again.",
+      "failedToDeleteApiKey": "We couldn't delete the API key. Please try again."
     },
     "messages": {
       "user": "You",

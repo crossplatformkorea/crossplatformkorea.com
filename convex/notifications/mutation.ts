@@ -1,5 +1,6 @@
 import { ConvexError, v } from 'convex/values';
 import { mutation, internalMutation, type MutationCtx } from '../_generated/server';
+import { internal } from '../_generated/api';
 import { getAuthUserId } from '@convex-dev/auth/server';
 import {
   getNotificationMessages,
@@ -7,8 +8,10 @@ import {
   type NotificationMessageParams,
   getNotificationTypeValidator,
 } from '../utils';
+import { notificationHref } from '../utils/notificationTarget';
 import { Doc, Id } from '../_generated/dataModel';
 import { ErrorCode } from '../constants';
+import { currentSessionId, liveSubscriptions } from './subscriptions';
 
 const LIKE_TYPES: ReadonlySet<string> = new Set<NotificationType>([
   'LIKE_ON_POST',
@@ -53,6 +56,25 @@ async function findLikeNotification(
     .first();
 }
 
+/** Also deliver a new notification to the browsers the member subscribed. */
+async function schedulePush(
+  ctx: MutationCtx,
+  notificationId: Id<'notifications'>,
+  notification: Omit<Doc<'notifications'>, '_id' | '_creationTime'>,
+): Promise<void> {
+  // Most members have no subscription, so do not start an action for them.
+  if ((await liveSubscriptions(ctx, notification.userId)).length === 0) return;
+
+  // Scheduled, so a push service that is down cannot fail the like or comment.
+  await ctx.scheduler.runAfter(0, internal.notifications.action.sendPushNotification, {
+    userId: notification.userId,
+    title: notification.title,
+    message: notification.message,
+    tag: notificationId,
+    url: notificationHref(notification) ?? '/notifications',
+  });
+}
+
 // 알림 생성 (내부 함수) - 다국어 지원
 export const createNotification = internalMutation({
   args: {
@@ -73,7 +95,7 @@ export const createNotification = internalMutation({
     locale: v.optional(v.string()),
   },
   returns: v.id('notifications'),
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<Id<'notifications'>> => {
     // 자신에게는 알림을 보내지 않음
     if (args.userId === args.triggeredById) {
       throw new Error('Cannot create notification for self');
@@ -106,7 +128,7 @@ export const createNotification = internalMutation({
     );
 
     // 새 알림 생성
-    const notificationId = await ctx.db.insert('notifications', {
+    const notification = {
       userId: args.userId,
       type: args.type,
       title,
@@ -118,7 +140,9 @@ export const createNotification = internalMutation({
       triggeredById: args.triggeredById,
       isRead: false,
       updatedAt: Date.now(), // 생성 시점에도 updatedAt 필드 설정
-    });
+    };
+    const notificationId = await ctx.db.insert('notifications', notification);
+    await schedulePush(ctx, notificationId, notification);
 
     return notificationId;
   },
@@ -252,6 +276,8 @@ export const subscribeToPush = mutation({
       }
     }
 
+    const sessionId = await currentSessionId(ctx);
+
     // 기존 구독이 있는지 확인
     const existingSubscription = await ctx.db
       .query('pushSubscriptions')
@@ -265,6 +291,7 @@ export const subscribeToPush = mutation({
         auth: args.auth,
         userAgent: args.userAgent,
         isActive: true,
+        sessionId,
         updatedAt: new Date().toISOString(),
       });
     } else {
@@ -276,10 +303,34 @@ export const subscribeToPush = mutation({
         auth: args.auth,
         userAgent: args.userAgent,
         isActive: true,
+        sessionId,
         updatedAt: new Date().toISOString(),
       });
     }
 
+    return null;
+  },
+});
+
+/**
+ * Resume push on a browser the member subscribed and then signed in to again.
+ * Does nothing where they never subscribed or have turned push off.
+ */
+export const resumePush = mutation({
+  args: { endpoint: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    const sessionId = await currentSessionId(ctx);
+    if (!userId || !sessionId) return null;
+
+    const subscription = await ctx.db
+      .query('pushSubscriptions')
+      .withIndex('by_userId_endpoint', (q) => q.eq('userId', userId).eq('endpoint', args.endpoint))
+      .first();
+    if (subscription?.isActive && subscription.sessionId !== sessionId) {
+      await ctx.db.patch(subscription._id, { sessionId });
+    }
     return null;
   },
 });

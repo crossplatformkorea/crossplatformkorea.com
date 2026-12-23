@@ -1,10 +1,16 @@
+import { getAuthUserId } from '@convex-dev/auth/server';
 import { httpAction } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { PersistentTextStreaming, StreamId } from '@convex-dev/persistent-text-streaming';
 import { components } from '../_generated/api';
 import { readChatDeltas } from '../utils';
+import { decryptApiKey } from './apiKeyCrypto';
 
 const persistentTextStreaming = new PersistentTextStreaming(components.persistentTextStreaming);
+
+// The page is on another origin and can read a refusal only with this header.
+const refuse = (status: number, reason: string) =>
+  new Response(reason, { status, headers: { 'Access-Control-Allow-Origin': '*' } });
 
 // Main HTTP action for streaming chat responses
 export const chatStream = httpAction(async (ctx, request) => {
@@ -23,10 +29,32 @@ export const chatStream = httpAction(async (ctx, request) => {
 
   const body = (await request.json().catch(() => null)) as { streamId?: unknown } | null;
   if (typeof body?.streamId !== 'string') {
-    return new Response('Missing streamId', {
-      status: 400,
-      headers: { 'Access-Control-Allow-Origin': '*' },
-    });
+    return refuse(400, 'Missing streamId');
+  }
+
+  // Answering spends the conversation owner's OpenAI key, so knowing a stream id
+  // is not enough to start one.
+  // Convex throws, rather than finding nobody, when a token is expired or malformed.
+  const userId = await getAuthUserId(ctx).catch(() => null);
+  if (!userId) return refuse(401, 'Unauthorized');
+
+  const { streamId } = body;
+  if (!(await ctx.runQuery(internal.chats.query.ownsStream, { streamId, userId }))) {
+    return refuse(404, 'Stream not found');
+  }
+  // The component answers a second start with a 205 that Convex cannot build.
+  // On any refusal the page falls back to the saved text.
+  const saved = await persistentTextStreaming.getStreamBody(ctx, streamId as StreamId);
+  if (saved.status !== 'pending') {
+    if (saved.status !== 'streaming') {
+      // Nothing will write to this stream again, for example because it timed
+      // out, so do not leave its message waiting for an answer.
+      await ctx.runMutation(internal.chats.mutation.finishStream, {
+        streamId,
+        finalContent: saved.text || '답변이 중단되었습니다. 메시지를 다시 보내 주세요.',
+      });
+    }
+    return refuse(409, 'Stream already started');
   }
 
   const generateChat = async (
@@ -129,10 +157,9 @@ export const chatStream = httpAction(async (ctx, request) => {
         return;
       }
 
-      // Decode the API key
-      const openaiApiKey = atob(apiKeyDoc.encryptedKey);
-      if (!openaiApiKey.startsWith('sk-')) {
-        const errorMsg = 'Invalid OpenAI API key format';
+      const openaiApiKey = await decryptApiKey(apiKeyDoc.encryptedKey, conversation.userId);
+      if (!openaiApiKey?.startsWith('sk-')) {
+        const errorMsg = 'Your OpenAI API key could not be read. Please enter it again.';
         await safeChunkAppender(errorMsg);
         await markStreamCompleted(message._id, errorMsg);
         return;
@@ -234,7 +261,7 @@ export const chatStream = httpAction(async (ctx, request) => {
   const response = await persistentTextStreaming.stream(
     ctx,
     request,
-    body.streamId as StreamId,
+    streamId as StreamId,
     generateChat,
   );
 

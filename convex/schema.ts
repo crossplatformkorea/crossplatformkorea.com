@@ -170,6 +170,8 @@ export default defineSchema({
     auth: v.string(), // 인증키
     userAgent: v.optional(v.string()), // 브라우저 정보
     isActive: v.boolean(), // 활성 상태
+    // The sign-in this browser subscribed under; see notifications/subscriptions.ts.
+    sessionId: v.optional(v.id('authSessions')),
     updatedAt: v.optional(v.string()), // 마지막 업데이트 시간
   })
     .index('by_userId', ['userId'])
