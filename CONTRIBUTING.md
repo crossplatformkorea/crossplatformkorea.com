@@ -14,7 +14,7 @@ convex/  # Convex backend and authentication
 
 ## Getting started
 
-Install Node.js 20.20.2 and Bun 1.2.21, then install dependencies:
+Install Node.js 22.24.0 and Bun 1.2.21, then install dependencies:
 
 ```sh
 bun install
