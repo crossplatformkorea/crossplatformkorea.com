@@ -1,9 +1,9 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback } from 'react';
 import { MentionsInput, Mention } from 'react-mentions';
-import { useQuery } from 'convex/react';
+import { useConvex } from 'convex/react';
 import { api } from '@convex/_generated/api';
 import { Id } from '@convex/_generated/dataModel';
-import { cn } from '../../lib/utils';
+import { cn, devConsole } from '../../lib/utils';
 import { t } from '../../lib/i18n';
 
 interface MentionInputProps {
@@ -27,8 +27,7 @@ const CommentInput: React.FC<MentionInputProps> = ({
   rows = 3,
   maxLength = 3000,
 }) => {
-  // Fetch all users for mentions (limit 4명 기본)
-  const users = useQuery(api.users.query.getAllUsersForMention, { limit: 4 });
+  const convex = useConvex();
 
   const handleChange = useCallback(
     (event: any, newValue: string, newPlainTextValue: string, mentions: any[]) => {
@@ -87,29 +86,23 @@ const CommentInput: React.FC<MentionInputProps> = ({
       }
     },
     [onSubmit],
-  ); // Transform users data for react-mentions
-  // Mentions 검색어에 맞는 유저 최대 4명만 보여주기
-  const userData = useMemo(() => {
-    if (!users) return [];
-    return (search: string) => {
-      if (!search) {
-        // 검색어 없으면 상위 4명만
-        return users.slice(0, 4).map((user) => ({
-          id: user._id,
-          display: user.displayName || 'Anonymous',
-        }));
-      }
-      // 검색어가 있으면 displayName에 포함되는 유저 최대 4명만
-      const lower = search.toLowerCase();
-      return users
-        .filter((user) => (user.displayName || '').toLowerCase().includes(lower))
-        .slice(0, 4)
-        .map((user) => ({
-          id: user._id,
-          display: user.displayName || 'Anonymous',
-        }));
-    };
-  }, [users]);
+  );
+
+  // Ask the server for each search, so members beyond the first few are found.
+  // react-mentions drops answers that arrive after the search has changed.
+  const findUsers = useCallback(
+    (search: string, callback: (users: { id: string; display: string }[]) => void) => {
+      convex
+        .query(api.users.query.getAllUsersForMention, { search, limit: 4 })
+        .then((users) =>
+          callback(
+            users.map((user) => ({ id: user._id, display: user.displayName || 'Anonymous' })),
+          ),
+        )
+        .catch((error) => devConsole.error('Failed to load users to mention:', error));
+    },
+    [convex],
+  );
 
   // Minimal inline styles - let CSS handle most styling
   const mentionInputStyles = {
@@ -125,7 +118,8 @@ const CommentInput: React.FC<MentionInputProps> = ({
         overflowY: 'auto' as const, // Enable scrolling
       },
       highlighter: {
-        display: 'none',
+        // Unseen, but the suggestion list is placed by the caret inside it.
+        visibility: 'hidden' as const,
       },
       input: {
         outline: 'none',
@@ -167,11 +161,10 @@ const CommentInput: React.FC<MentionInputProps> = ({
       >
         <Mention
           trigger="@"
-          data={userData}
+          data={findUsers}
           markup="@[__display__](__id__)"
           displayTransform={(id, display) => `@${display}`}
           style={mentionStyles}
-          // react-mentions가 data를 함수로 받으면 (search, callback) 형태로 호출함
           renderSuggestion={(suggestion, search, highlightedDisplay, index, focused) => (
             <div
               className={cn(

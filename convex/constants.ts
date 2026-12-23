@@ -63,6 +63,7 @@ export enum ErrorCode {
   PROFILE_NOT_FOUND = "errors.profile.notFound",
   AUTH_REQUIRED = "errors.auth.required",
   GENERAL_ERROR = "errors.general",
+  INPUT_TOO_LONG = "errors.inputTooLong",
 
   // Showcase validation
   SHOWCASE_TITLE_REQUIRED = "errors.showcase.titleRequired",

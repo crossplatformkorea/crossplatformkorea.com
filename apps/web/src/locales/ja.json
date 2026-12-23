@@ -58,6 +58,7 @@
   },
   "errors": {
     "general": "エラーが発生しました。もう一度お試しください。",
+    "inputTooLong": "入力内容が長すぎます。短くしてからもう一度お試しください。",
     "titleRequired": "タイトルは必須です",
     "contentRequired": "コンテンツは必須です",
     "postCreationFailed": "投稿の作成に失敗しました。もう一度お試しください。",
@@ -130,6 +131,7 @@
     "personalInfo": "個人情報",
     "buttons": {
       "signOut": "ログアウト",
+      "changeImage": "画像を変更",
       "removeImage": "画像を削除"
     },
     "sections": {
@@ -391,6 +393,7 @@
     "tagsLabel": "タグ",
     "tagsPlaceholder": "タグを追加 (Enterまたはカンマで追加)",
     "addTag": "タグを追加",
+    "contentLabel": "本文",
     "contentPlaceholder": "投稿内容を入力してください…",
     "previewTitle": "プレビュー",
     "previewPlaceholder": "ここに内容のプレビューが表示されます",
@@ -728,6 +731,7 @@
     "send": "送信",
     "sending": "送信中…",
     "newChat": "新しいチャット",
+    "copyMessage": "メッセージをコピー",
     "conversations": "会話リスト",
     "noConversations": "まだ会話はありません",
     "typeMessage": "メッセージを入力してください…",

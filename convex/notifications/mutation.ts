@@ -121,11 +121,7 @@ export const createNotification = internalMutation({
       commentContent: args.commentContent,
     };
 
-    const { title, message } = getNotificationMessages(
-      args.type as NotificationType,
-      args.locale || 'en',
-      params,
-    );
+    const { title, message } = getNotificationMessages(args.type, args.locale || 'en', params);
 
     // 새 알림 생성
     const notification = {
@@ -232,6 +228,25 @@ export const deleteNotification = mutation({
   },
 });
 
+/** More browsers than one member uses; without a cap, one could store rows forever. */
+const MAX_SUBSCRIPTIONS = 20;
+const MAX_PUSH_FIELD_LENGTH = 4000;
+
+/** Make room for one more subscription, dropping switched-off ones first, then the oldest. */
+async function trimSubscriptions(ctx: MutationCtx, userId: Id<'users'>): Promise<void> {
+  const stored = await ctx.db
+    .query('pushSubscriptions')
+    .withIndex('by_userId', (q) => q.eq('userId', userId))
+    .collect();
+  const excess = stored.length - MAX_SUBSCRIPTIONS + 1;
+  if (excess <= 0) return;
+  const lastUsed = (row: Doc<'pushSubscriptions'>) => row.updatedAt ?? '';
+  stored.sort(
+    (a, b) => Number(a.isActive) - Number(b.isActive) || lastUsed(a).localeCompare(lastUsed(b)),
+  );
+  for (const row of stored.slice(0, excess)) await ctx.db.delete(row._id);
+}
+
 function isPushEndpoint(endpoint: string): boolean {
   try {
     return new URL(endpoint).protocol === 'https:';
@@ -257,7 +272,10 @@ export const subscribeToPush = mutation({
 
     // The server posts to this address, so accept only what a browser's push
     // service hands out: an https URL.
-    if (!isPushEndpoint(args.endpoint)) {
+    const oversized = [args.endpoint, args.p256dh, args.auth, args.userAgent ?? ''].some(
+      (value) => value.length > MAX_PUSH_FIELD_LENGTH,
+    );
+    if (oversized || !isPushEndpoint(args.endpoint)) {
       throw new ConvexError(ErrorCode.GENERAL_ERROR);
     }
 
@@ -296,6 +314,7 @@ export const subscribeToPush = mutation({
       });
     } else {
       // 새 구독 생성
+      await trimSubscriptions(ctx, userId);
       await ctx.db.insert('pushSubscriptions', {
         userId,
         endpoint: args.endpoint,

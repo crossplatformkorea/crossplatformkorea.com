@@ -3,7 +3,14 @@ import { ConvexError, v } from 'convex/values';
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ErrorCode, SHOWCASE_CATEGORIES } from '../constants';
 import { Id } from '../_generated/dataModel';
-import { showcaseValidator, hasAtLeastOneUrl, ensureHttpsPrefix } from '../validators';
+import {
+  assertLongTextSize,
+  assertShortTextSize,
+  assertUrlSize,
+  showcaseValidator,
+  hasAtLeastOneUrl,
+  ensureHttpsPrefix,
+} from '../validators';
 import { internal } from '../_generated/api';
 
 // 새 쇼케이스 생성
@@ -51,16 +58,28 @@ export const createShowcase = mutation({
           .map((link) => ensureHttpsPrefix(link.trim()))
       : undefined;
 
+    const title = args.title.trim();
+    const tags = args.tags?.map((tag) => tag.trim());
+    assertShortTextSize({ title, tags });
+    assertLongTextSize({ description: args.description });
+    assertUrlSize({
+      appStoreUrl,
+      playStoreUrl,
+      websiteUrl,
+      otherLinks: otherLinksArray,
+      imageUrl,
+    });
+
     // 새 쇼케이스 생성
     const showcaseId = await ctx.db.insert('showcases', {
-      title: args.title.trim(),
+      title,
       description: args.description,
       category: args.category,
       appStoreUrl,
       playStoreUrl,
       websiteUrl,
       otherLinks: otherLinksArray,
-      tags: args.tags?.map((tag) => tag.trim()),
+      tags,
       imageUrl,
       userId,
       featured: false,
@@ -151,6 +170,14 @@ export const updateShowcase = mutation({
       imageUrl,
     };
 
+    const { title, tags, description } = updateData;
+    assertShortTextSize({ title, tags }, showcase);
+    assertLongTextSize({ description }, showcase);
+    assertUrlSize(
+      { appStoreUrl, playStoreUrl, websiteUrl, otherLinks: otherLinksArray, imageUrl },
+      showcase,
+    );
+
     // 쇼케이스 업데이트
     await ctx.db.patch(showcaseId, updateData);
 
@@ -228,7 +255,7 @@ export const toggleLike = mutation({
       // 좋아요 추가
       await ctx.db.patch(args.showcaseId, {
         // 수정: 타입 단언 사용
-        likedBy: [...likedBy, userId as Id<'users'>],
+        likedBy: [...likedBy, userId],
         likeCount: likeCount + 1,
       });
 
@@ -334,9 +361,9 @@ export const updateImageUrl = mutation({
     }
 
     // 이미지 URL 업데이트
-    await ctx.db.patch(args.showcaseId, {
-      imageUrl: ensureHttpsPrefix(args.imageUrl.trim()),
-    });
+    const imageUrl = ensureHttpsPrefix(args.imageUrl.trim());
+    assertUrlSize({ imageUrl }, showcase);
+    await ctx.db.patch(args.showcaseId, { imageUrl });
 
     return true;
   },

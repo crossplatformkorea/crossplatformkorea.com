@@ -1,31 +1,14 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { query } from '../_generated/server';
 import { type Infer, v } from 'convex/values';
-import { Doc, Id } from '../_generated/dataModel';
+import { Doc } from '../_generated/dataModel';
 import { isPublicPost } from '../posts/visibility';
+import { newReadBudget, takeWithinBudget } from '../utils/boundedRead';
 
 /** 멘션 자동완성이 한 번에 훑는 프로필 수 상한. */
 const MENTION_SCAN_LIMIT = 500;
 /** 한 번에 조회할 수 있는 공개 프로필 수 상한. */
 const PROFILE_BATCH_LIMIT = 100;
-
-// Get all users for sitemap generation
-export const getAllUsersForSitemap = query({
-  args: {},
-  handler: async (ctx) => {
-    // Fetch all user profiles that have displayName
-    const profiles = await ctx.db
-      .query('userProfiles')
-      .filter((q) => q.neq(q.field('displayName'), undefined))
-      .collect();
-
-    return profiles.map((profile) => ({
-      _id: profile._id,
-      _creationTime: profile._creationTime,
-      displayName: profile.displayName,
-    }));
-  },
-});
 
 // Replace getUser with currentUser
 export const currentUser = query({
@@ -71,14 +54,14 @@ export const currentUser = query({
       // Return null if not authenticated
       if (!userId) return null;
 
-      const user = await ctx.db.get(userId as Id<'users'>);
+      const user = await ctx.db.get(userId);
       // Return null if user not found
       if (!user) return null;
 
       // Get the user profile
       const profile = await ctx.db
         .query('userProfiles')
-        .withIndex('by_user', (q) => q.eq('userId', userId as Id<'users'>))
+        .withIndex('by_user', (q) => q.eq('userId', userId))
         .first();
 
       // 인증 정보에서 tokenIdentifier 가져오기
@@ -193,10 +176,11 @@ export const getUserStats = query({
     }
 
     // 작성한 포스트 수 조회
-    const posts = await ctx.db
-      .query('posts')
-      .withIndex('by_author', (q) => q.eq('authorId', userId))
-      .collect();
+    const budget = newReadBudget();
+    const posts = await takeWithinBudget(
+      ctx.db.query('posts').withIndex('by_author', (q) => q.eq('authorId', userId)),
+      budget,
+    );
 
     const viewerId = await getAuthUserId(ctx);
     const visiblePosts = viewerId === userId ? posts : posts.filter((post) => isPublicPost(post));
@@ -207,10 +191,10 @@ export const getUserStats = query({
     // 받은 댓글 수 계산
     let commentCount = 0;
     for (const post of visiblePosts) {
-      const comments = await ctx.db
-        .query('comments')
-        .withIndex('by_post', (q) => q.eq('postId', post._id))
-        .collect();
+      const comments = await takeWithinBudget(
+        ctx.db.query('comments').withIndex('by_post', (q) => q.eq('postId', post._id)),
+        budget,
+      );
       commentCount += comments.length;
     }
 

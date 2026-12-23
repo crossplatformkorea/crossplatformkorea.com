@@ -4,6 +4,9 @@ import { ConvexError, v } from 'convex/values';
 import { Doc, Id } from '../_generated/dataModel';
 import { ErrorCode } from '../constants';
 import {
+  assertLongTextSize,
+  assertShortTextSize,
+  assertUrlSize,
   isSupportedLocale,
   localeValidator,
   normalizeSocialLinks,
@@ -40,14 +43,17 @@ async function isDisplayNameTaken(
   return byExact !== null;
 }
 
-/** Pick a free display name for a profile created without the user choosing one. */
+/**
+ * Pick a free display name for a profile created without the user choosing one,
+ * from the sign-in name when the profile form would accept it too.
+ */
 async function availableDisplayName(
   ctx: MutationCtx,
-  preferred: string | undefined,
+  signInName: string | undefined,
   userId: Id<'users'>,
 ): Promise<string> {
-  const base = preferred?.trim();
-  if (base) {
+  const base = normalizeUsername(signInName ?? '');
+  if (validateUsername(base).isValid) {
     if (!(await isDisplayNameTaken(ctx, base, userId))) return base;
     for (let suffix = 2; suffix <= NAME_SUFFIX_ATTEMPTS; suffix++) {
       // Room for the suffix within the length a member may choose.
@@ -74,6 +80,18 @@ function validatedDisplayName(input: string): string {
     throw new ConvexError(validation.error ?? ErrorCode.DISPLAY_NAME_REQUIRED);
   }
   return normalized;
+}
+
+/**
+ * The display name to store. A member created before names were normalized may
+ * have one the check refuses, such as a Korean name; saving the rest of the
+ * profile sends it back unchanged and must keep working.
+ */
+function editedDisplayName(input: string, stored: string | undefined): string {
+  const unchanged = stored && input.trim() === stored.trim();
+  return unchanged && !validateUsername(normalizeUsername(input)).isValid
+    ? stored
+    : validatedDisplayName(input);
 }
 
 // Create or update a user profile after authentication
@@ -105,12 +123,14 @@ export const createOrUpdateUser = mutation({
       throw new ConvexError(ErrorCode.AUTH_REQUIRED);
     }
 
-    const requestedName = args.displayName?.trim();
-    const displayName = requestedName ? validatedDisplayName(requestedName) : undefined;
     const existingProfile = await ctx.db
       .query('userProfiles')
       .withIndex('by_user', (q) => q.eq('userId', userId))
       .first();
+    const requestedName = args.displayName?.trim();
+    const displayName = requestedName
+      ? editedDisplayName(requestedName, existingProfile?.displayName)
+      : undefined;
     // Names from before the check can differ from another member's only by case.
     // Keeping such a name must not block the rest of the profile.
     if (
@@ -122,6 +142,9 @@ export const createOrUpdateUser = mutation({
     }
 
     const socialLinks = normalizeSocialLinks(args.socialLinks);
+    const { description, lookingFor, expectations, organization, tags } = args;
+    assertShortTextSize({ name: args.realName, organization, tags }, existingProfile ?? {});
+    assertLongTextSize({ description, lookingFor, expectations }, existingProfile ?? {});
 
     if (existingProfile) {
       const updateFields: Partial<Doc<'userProfiles'>> = {};
@@ -146,14 +169,7 @@ export const createOrUpdateUser = mutation({
       return { profileId: existingProfile._id, success: true };
     }
 
-    const suggestedName = normalizeUsername(args.name ?? '');
-    const newDisplayName =
-      displayName ??
-      (await availableDisplayName(
-        ctx,
-        validateUsername(suggestedName).isValid ? suggestedName : undefined,
-        userId,
-      ));
+    const newDisplayName = displayName ?? (await availableDisplayName(ctx, args.name, userId));
     const profileId = await ctx.db.insert('userProfiles', {
       userId,
       email: accountEmail(user),
@@ -230,8 +246,6 @@ export const updateProfile = mutation({
       throw new Error('Authentication required');
     }
 
-    const displayName = validatedDisplayName(args.displayName);
-
     // 사용자 프로필 조회
     const userProfile = await ctx.db
       .query('userProfiles')
@@ -241,6 +255,12 @@ export const updateProfile = mutation({
     if (!userProfile) {
       throw new Error('User profile not found');
     }
+
+    const displayName = editedDisplayName(args.displayName, userProfile.displayName);
+    const { description, lookingFor, expectations, tags, avatarUrl } = args;
+    assertShortTextSize({ tags }, userProfile);
+    assertLongTextSize({ description, lookingFor, expectations }, userProfile);
+    assertUrlSize({ avatarUrl }, userProfile);
 
     if (
       displayName !== userProfile.displayName &&

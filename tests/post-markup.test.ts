@@ -68,4 +68,20 @@ describe('post Markdown with legacy HTML', () => {
       `${fence}\n\n<strong>bold</strong>`,
     );
   });
+  test('leaves star bullets, arithmetic and escaped markers alone', () => {
+    for (const text of ['* one\n* two\n* three', '2 * 3 * 4 ** 5 ** 6', '\\*literal\\*']) {
+      expect(preprocessPostMarkdown(text)).toBe(text);
+    }
+    expect(preprocessPostMarkdown('* *one*\n* **two**')).toBe(
+      '* <em>one</em>\n* <strong>two</strong>',
+    );
+  });
+  test('leaves addresses alone but formats a link label', () => {
+    for (const text of ['![a](https://x.dev/*a*.png)', '<img src="https://x.dev/*a*.png">']) {
+      expect(preprocessPostMarkdown(text)).toBe(text);
+    }
+    expect(preprocessPostMarkdown('[**go**](https://x.dev/*a*)')).toBe(
+      '[<strong>go</strong>](https://x.dev/*a*)',
+    );
+  });
 });

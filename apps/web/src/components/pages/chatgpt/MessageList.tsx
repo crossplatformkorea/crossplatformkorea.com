@@ -1,15 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { postHtmlPlugins } from '@/lib/postHtml';
+import { preprocessPostMarkdown } from '@/lib/postMarkup';
 import remarkGfm from 'remark-gfm';
 import { Copy, Check } from 'lucide-react';
-
-// 마크다운 bold/italic을 HTML로 전처리 (HTML과 마크다운이 섞여있을 때 파싱 문제 해결)
-function preprocessMarkdown(content: string): string {
-  let processed = content.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-  processed = processed.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em>$1</em>');
-  return processed;
-}
 import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 import { StreamingMessage } from './StreamingMessage';
@@ -100,13 +94,13 @@ export function MessageList({ messages }: { messages: Message[] }) {
               >
                 {/* Copy button for assistant messages */}
                 {message.role === 'assistant' && message.content && (
-                  <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => void handleCopyMessage(message.content, message._id)}
                       className="p-1 h-auto w-auto hover:bg-gray-200 dark:hover:bg-zinc-700 rounded"
-                      title="Copy message"
+                      title={t('chat.copyMessage')}
                     >
                       {copiedMessageId === message._id ? (
                         <Check size={14} className="text-green-600 dark:text-green-400" />
@@ -242,7 +236,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
                         ),
                       }}
                     >
-                      {preprocessMarkdown(message.content)}
+                      {preprocessPostMarkdown(message.content)}
                     </ReactMarkdown>
                   </div>
                 ) : (

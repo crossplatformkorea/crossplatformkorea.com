@@ -41,6 +41,7 @@ export default defineSchema({
     .index('by_author', ['authorId'])
     .index('by_slug', ['slug'])
     .index('by_status', ['status'])
+    .index('by_status_publish_at', ['status', 'publishAt'])
     .index('by_published_at', ['publishedAt'])
     .index('by_category_published_at', ['category', 'publishedAt']),
   userProfiles: defineTable({

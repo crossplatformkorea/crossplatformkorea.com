@@ -3,6 +3,7 @@ import { v } from 'convex/values';
 import { SHOWCASE_CATEGORIES } from '../constants';
 import { paginationOptsValidator } from 'convex/server';
 import { getAuthUserId } from '@convex-dev/auth/server';
+import { takeWithinBudget } from '../utils/boundedRead';
 import { clampLimit } from '../validators';
 
 // Define a common showcase object validator for consistent return types
@@ -192,11 +193,8 @@ export const getPopularShowcases = query({
     // 좋아요 수 기준으로 쿼리
     // Convex에서는 직접 필드로 정렬하기 위해 적절한 인덱스를 사용하거나
     // 결과를 메모리에서 정렬해야 합니다
-    const showcases = await ctx.db
-      .query('showcases')
-      .filter((q) => q.gte(q.field('likeCount'), 1)) // field() 메서드에 기본값을 전달하지 않도록 수정
-      .order('desc') // 기본적으로 _creationTime으로 정렬됩니다
-      .collect();
+    const recent = await takeWithinBudget(ctx.db.query('showcases').order('desc'));
+    const showcases = recent.filter((showcase) => (showcase.likeCount ?? 0) >= 1);
 
     // 메모리에서 좋아요 수에 따라 정렬
     // null 또는 undefined likeCount는 0으로 처리
@@ -211,7 +209,7 @@ export const getPopularShowcases = query({
 export const getShowcaseTags = query({
   returns: v.array(v.string()),
   handler: async (ctx) => {
-    const showcases = await ctx.db.query('showcases').collect();
+    const showcases = await takeWithinBudget(ctx.db.query('showcases').order('desc'));
     // 모든 쇼케이스에서 고유한 태그 추출
     const tagsSet = new Set<string>();
 

@@ -55,8 +55,10 @@ export default function ProfileDetails({
       <form id="profileForm" onSubmit={handleSaveProfile} className="space-y-4">
         {/* Social Media Links - Updated for better mobile responsiveness */}
         <div>
-          <label className="field-label">{t('profile.fields.socialLinks.label')}</label>
-          <div className="space-y-2">
+          <p id="profile-socialLinks" className="field-label">
+            {t('profile.fields.socialLinks.label')}
+          </p>
+          <div role="group" aria-labelledby="profile-socialLinks" className="space-y-2">
             {socialLinks.map((link, index) => (
               <div key={index} className="flex flex-wrap items-center gap-2 w-full">
                 <div className="relative flex-1 min-w-0 w-full sm:w-auto">
@@ -69,6 +71,7 @@ export default function ProfileDetails({
                     </span>
                     <input
                       type="text"
+                      aria-label={t('profile.fields.socialLinks.placeholder', { num: index + 1 })}
                       placeholder={t('profile.fields.socialLinks.placeholder', {
                         num: index + 1,
                       })}
@@ -80,8 +83,10 @@ export default function ProfileDetails({
                 </div>
                 {socialLinks.length > 1 && (
                   <Button
+                    type="button"
                     variant="ghost"
                     size="sm"
+                    aria-label={`${t('common.remove')} ${link.replace(/^https?:\/\//i, '') || index + 1}`}
                     onClick={() => removeSocialLink(index)}
                     className="p-2 text-red-500 hover:text-red-600 transition-colors"
                   >
@@ -92,6 +97,7 @@ export default function ProfileDetails({
             ))}
             {socialLinks.length < 10 && (
               <Button
+                type="button"
                 variant="ghost"
                 onClick={addSocialLink}
                 className="mt-2 flex items-center text-sm text-primary hover:text-primary/80 transition-colors"
@@ -107,7 +113,9 @@ export default function ProfileDetails({
         </div>
 
         <div>
-          <label className="field-label">{t('profile.fields.tags.label')}</label>
+          <label htmlFor="profile-tags" className="field-label">
+            {t('profile.fields.tags.label')}
+          </label>
           <div className="flex flex-wrap gap-2 mb-2">
             {tags.map((tag, index) => (
               <div
@@ -116,8 +124,10 @@ export default function ProfileDetails({
               >
                 <span>{tag}</span>
                 <Button
+                  type="button"
                   variant="ghost"
                   size="sm"
+                  aria-label={`${t('common.remove')} ${tag}`}
                   onClick={() => removeTag(tag)}
                   className="ml-1 text-primary hover:text-primary/80 p-0 h-auto"
                 >
@@ -128,6 +138,7 @@ export default function ProfileDetails({
           </div>
           <div className="relative">
             <input
+              id="profile-tags"
               type="text"
               value={tagInput}
               onChange={(e) => setTagInput(e.target.value)}
@@ -142,8 +153,10 @@ export default function ProfileDetails({
             />
             {tagInput.trim() && (
               <Button
+                type="button"
                 variant="ghost"
                 size="sm"
+                aria-label={t('common.add')}
                 onClick={() => addTag(tagInput)}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-primary hover:text-primary/80 p-1 h-auto"
               >
@@ -156,9 +169,12 @@ export default function ProfileDetails({
         </div>
 
         <div>
-          <label className="field-label">{t('profile.fields.lookingFor.label')}</label>
+          <label htmlFor="profile-lookingFor" className="field-label">
+            {t('profile.fields.lookingFor.label')}
+          </label>
           <input
             type="text"
+            id="profile-lookingFor"
             name="lookingFor"
             placeholder={t('profile.fields.lookingFor.placeholder')}
             value={formValues.lookingFor}
@@ -168,8 +184,11 @@ export default function ProfileDetails({
         </div>
 
         <div>
-          <label className="field-label">{t('profile.fields.description.label')}</label>
+          <label htmlFor="profile-description" className="field-label">
+            {t('profile.fields.description.label')}
+          </label>
           <textarea
+            id="profile-description"
             name="description"
             placeholder={t('profile.fields.description.placeholder')}
             value={formValues.description}
@@ -180,8 +199,11 @@ export default function ProfileDetails({
         </div>
 
         <div>
-          <label className="field-label">{t('profile.fields.expectations.label')}</label>
+          <label htmlFor="profile-expectations" className="field-label">
+            {t('profile.fields.expectations.label')}
+          </label>
           <textarea
+            id="profile-expectations"
             name="expectations"
             placeholder={t('profile.fields.expectations.placeholder')}
             value={formValues.expectations}

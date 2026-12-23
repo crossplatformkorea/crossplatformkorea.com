@@ -181,3 +181,48 @@ describe('uploads', () => {
     expect(await t.run((ctx) => ctx.db.query('files').collect())).toEqual([]);
   });
 });
+
+describe('a sign-in name in another script', () => {
+  test('gives a new member a name the profile form accepts', async () => {
+    const t = createBackend();
+    const userId = await t.run((ctx) => ctx.db.insert('users', { name: '홍길동' }));
+    const as = t.withIdentity({ subject: `${userId}|session` });
+    await as.mutation(api.users.mutation.ensureUserProfile, {});
+    const displayName = (await as.query(api.users.query.currentUser, {}))?.profile?.displayName;
+    expect(displayName).toMatch(/^User-/);
+    await as.mutation(api.users.mutation.updateProfile, { displayName: displayName!, tags: ['a'] });
+  });
+
+  test('does not lock out a member who already has it', async () => {
+    const t = createBackend();
+    const { userId, as } = await addMember(t, '홍길동');
+    const edit = { displayName: '홍길동', description: 'Hello' };
+    await as.mutation(api.users.mutation.updateProfile, edit);
+    await as.mutation(api.users.mutation.createOrUpdateUser, edit);
+    const profile = await t.query(api.users.query.getProfile, { userId });
+    expect(profile).toMatchObject(edit);
+    await expect(
+      as.mutation(api.users.mutation.updateProfile, { displayName: '김철수' }),
+    ).rejects.toThrow('errors.username.required');
+  });
+});
+
+test('an oversized profile or showcase is refused', async () => {
+  const t = createBackend();
+  const { as } = await addMember(t, 'Ada');
+  const description = 'x'.repeat(60_000);
+  await expect(
+    as.mutation(api.users.mutation.updateProfile, { displayName: 'ada', description }),
+  ).rejects.toThrow('errors.inputTooLong');
+  const showcase = {
+    title: 'App',
+    description: '',
+    category: 'FLUTTER',
+    websiteUrl: 'example.com',
+    imageUrl: 'example.com/a.png',
+  };
+  await as.mutation(api.showcases.mutation.createShowcase, showcase);
+  await expect(
+    as.mutation(api.showcases.mutation.createShowcase, { ...showcase, description }),
+  ).rejects.toThrow('errors.inputTooLong');
+});

@@ -5,7 +5,9 @@ import { Doc, Id } from '../_generated/dataModel';
 import { CATEGORIES, DEFAULT_CATEGORY, ErrorCode } from '../constants';
 import { internal } from '../_generated/api';
 import { extractMentions, resolveMentions } from '../utils/mentions';
+import { extractImageUrls } from '../utils/postImages';
 import { generateSlug } from '../utils/slug';
+import { assertShortTextSize, assertUrlSize } from '../validators';
 import {
   isPublicPost,
   nextPublishedAt,
@@ -51,7 +53,7 @@ const withoutQuery = (url: string) => url.split('?')[0];
 
 /** Upload URLs a post still shows, compared without their query string. */
 function usedImageUrls(content: string, thumbnail: string | undefined): Set<string> {
-  const urls = extractImageUrlsFromContent(content);
+  const urls = extractImageUrls(content);
   if (thumbnail) urls.push(thumbnail);
   return new Set(urls.map(withoutQuery));
 }
@@ -121,6 +123,8 @@ export const createPost = mutation({
     const content = validatedContent(args.content);
     const category = args.category || DEFAULT_CATEGORY;
     assertKnownCategory(category);
+    assertShortTextSize({ tags: args.tags, startDate: args.startDate, endDate: args.endDate });
+    assertUrlSize({ thumbnail: args.thumbnail, youtubeUrl: args.youtubeUrl });
 
     const now = new Date().toISOString();
     const youtubeUrl = args.youtubeUrl?.trim() || undefined;
@@ -148,7 +152,7 @@ export const createPost = mutation({
       updatedAt: now,
       startDate: args.startDate,
       endDate: args.endDate,
-      authorId: userId as Id<'users'>,
+      authorId: userId,
       mentions: mentionedUserIds.length > 0 ? mentionedUserIds : undefined,
       thumbnail,
       slug,
@@ -173,32 +177,6 @@ export const createPost = mutation({
     return postId;
   },
 });
-
-// 컨텐츠에서 이미지 URL 추출하는 헬퍼 함수
-function extractImageUrlsFromContent(content: string): string[] {
-  const urls: string[] = [];
-
-  // HTML <img> 태그에서 추출
-  const htmlImgRegex = /<img[^>]+src="([^"]+)"[^>]*>/g;
-  let match;
-
-  while ((match = htmlImgRegex.exec(content)) !== null) {
-    if (match[1]) {
-      urls.push(match[1]);
-    }
-  }
-
-  // 마크다운 이미지 문법 ![alt](url)에서 추출
-  const markdownImgRegex = /!\[[^\]]*\]\(([^)]+)\)/g;
-
-  while ((match = markdownImgRegex.exec(content)) !== null) {
-    if (match[1]) {
-      urls.push(match[1]);
-    }
-  }
-
-  return urls;
-}
 
 // 유튜브 비디오 ID 추출 헬퍼 함수
 function extractYoutubeVideoId(content: string): string | null {
@@ -232,19 +210,8 @@ function extractThumbnailFromContent(content: string): string | undefined {
     return `https://img.youtube.com/vi/${youtubeVideoId}/hqdefault.jpg`;
   }
 
-  // 2. 첫 번째 이미지 URL 추출
-  const imageUrls = extractImageUrlsFromContent(content);
-  if (imageUrls.length > 0) {
-    return imageUrls[0];
-  }
-
-  // 3. 마크다운 이미지 문법에서 추출 ![alt](url)
-  const markdownImageMatch = content.match(/!\[[^\]]*\]\(([^)]+)\)/);
-  if (markdownImageMatch && markdownImageMatch[1]) {
-    return markdownImageMatch[1];
-  }
-
-  return undefined;
+  // 2. 첫 번째 이미지 URL
+  return extractImageUrls(content)[0];
 }
 
 // Script-only: create a post on behalf of a user identified by email.
@@ -455,6 +422,12 @@ export const updatePost = mutation({
       throw new Error('Permission denied');
     }
 
+    assertShortTextSize(
+      { tags: args.tags, startDate: args.startDate, endDate: args.endDate },
+      post,
+    );
+    assertUrlSize({ thumbnail: args.thumbnail, youtubeUrl: args.youtubeUrl }, post);
+
     const updateData: Record<string, any> = {
       updatedAt: new Date().toISOString(),
     };
@@ -651,7 +624,7 @@ export const likePost = mutation({
 
     // 좋아요 추가
     await ctx.db.patch(args.postId, {
-      likedBy: [...likedBy, userId as Id<'users'>],
+      likedBy: [...likedBy, userId],
       likeCount: likeCount + 1,
     });
 
@@ -730,7 +703,7 @@ export const toggleLike = mutation({
       const likeCount = (post.likeCount || 0) + 1;
       await ctx.db.patch(args.postId, {
         // 수정: 타입 단언 사용
-        likedBy: [...likedBy, userId as Id<'users'>],
+        likedBy: [...likedBy, userId],
         likeCount: likeCount,
       });
 

@@ -96,7 +96,7 @@ export const t = (param: NestedKeys<typeof en>, mapObj?: Record<string, any>): s
   // Ensure i18next is initialized before using it
   if (!isInitialized) {
     devConsole.warn('i18next not initialized yet, returning key:', param);
-    return param as string;
+    return param;
   }
   return i18next.t(param, mapObj);
 };

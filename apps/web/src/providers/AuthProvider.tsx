@@ -1,4 +1,4 @@
-import React, { ReactNode, useEffect } from 'react';
+import { ReactNode, useEffect } from 'react';
 import { useConvexAuth } from 'convex/react';
 import { useAuthStore } from '../stores/authStore';
 import { useQuery, useMutation } from 'convex/react';

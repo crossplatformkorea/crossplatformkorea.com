@@ -14,6 +14,8 @@ Disallow: /private/
 
 # Sitemap & LLM context
 Sitemap: https://crossplatformkorea.com/sitemap.xml
+# Written per request, so it lists posts published since the last deploy.
+Sitemap: https://enchanted-cuttlefish-433.convex.site/sitemap-dynamic.xml
 
 # Major search engine crawlers — no crawl delay
 User-agent: Googlebot

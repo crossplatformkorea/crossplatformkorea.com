@@ -4,11 +4,16 @@ import { getAuthUserId } from '@convex-dev/auth/server';
 import { PersistentTextStreaming } from "@convex-dev/persistent-text-streaming";
 import { components } from "../_generated/api";
 import { ErrorCode } from '../constants';
+import { MAX_CHAT_MESSAGE_LENGTH } from '../validators';
 import { encryptApiKey } from './apiKeyCrypto';
 
 const persistentTextStreaming = new PersistentTextStreaming(
   components.persistentTextStreaming
 );
+
+function assertMessageSize(content: string): void {
+  if (content.length > MAX_CHAT_MESSAGE_LENGTH) throw new ConvexError(ErrorCode.INPUT_TOO_LONG);
+}
 
 export const createConversation = mutation({
   args: { title: v.string() },
@@ -20,7 +25,7 @@ export const createConversation = mutation({
     const now = new Date().toISOString();
     
     return await ctx.db.insert('conversations', {
-      title: args.title,
+      title: args.title.slice(0, 200),
       userId,
       createdAt: now,
       updatedAt: now,
@@ -41,6 +46,7 @@ export const createChat = mutation({
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error('Not authenticated');
+    assertMessageSize(args.prompt);
 
     // Verify conversation belongs to user
     const conversation = await ctx.db.get(args.conversationId);
@@ -76,7 +82,7 @@ export const createChat = mutation({
       updatedAt: now,
     });
 
-    return { messageId, streamId: streamId as string };
+    return { messageId, streamId: streamId };
   },
 });
 
@@ -233,6 +239,7 @@ export const sendMessage = mutation({
   handler: async (ctx, args) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error('Not authenticated');
+    assertMessageSize(args.content);
 
     // Verify conversation belongs to user
     const conversation = await ctx.db.get(args.conversationId);
@@ -277,7 +284,7 @@ export const sendMessage = mutation({
     return { 
       userMessageId, 
       streamingMessageId, 
-      streamId: streamId as string 
+      streamId: streamId
     };
   },
 });

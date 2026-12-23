@@ -1,6 +1,7 @@
 import { v } from 'convex/values';
 import { internalMutation, internalQuery } from '../_generated/server';
 import { CATEGORIES } from '../constants';
+import { takeWithinBudget } from '../utils/boundedRead';
 import { generateSlug } from '../utils/slug';
 import {
   defaultCompanionPublishAt,
@@ -165,6 +166,9 @@ export const createCompanionPost = internalMutation({
   },
 });
 
+/** The largest UTC offset a stored `publishAt` can carry. */
+const MAX_UTC_OFFSET_MS = 14 * 60 * 60 * 1000;
+
 export const publishDuePosts = internalMutation({
   args: {},
   returns: v.object({
@@ -173,10 +177,17 @@ export const publishDuePosts = internalMutation({
   }),
   handler: async (ctx) => {
     const nowMs = Date.now();
-    const scheduled = await ctx.db
-      .query('posts')
-      .withIndex('by_status', (q) => q.eq('status', 'scheduled'))
-      .take(100);
+    // Earliest first, so posts scheduled far ahead cannot hide a due one. The
+    // index compares text and script posts may keep a `+09:00` date, which reads
+    // up to one offset later than it is; `isDueScheduledPost` decides below.
+    const latest = new Date(nowMs + MAX_UTC_OFFSET_MS).toISOString();
+    const scheduled = await takeWithinBudget(
+      ctx.db
+        .query('posts')
+        .withIndex('by_status_publish_at', (q) =>
+          q.eq('status', 'scheduled').lte('publishAt', latest),
+        ),
+    );
 
     let published = 0;
     for (const post of scheduled) {

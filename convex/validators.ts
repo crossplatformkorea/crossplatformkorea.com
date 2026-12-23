@@ -1,9 +1,42 @@
-import { v } from 'convex/values';
-import { SHOWCASE_CATEGORIES } from './constants';
+import { ConvexError, v } from 'convex/values';
+import { ErrorCode, SHOWCASE_CATEGORIES } from './constants';
 
-// URL validator - supports query parameters, hashes, and special characters
+// URL validator - supports query parameters, hashes, and special characters.
+// The path must not be a repeated group: that takes exponential time to reject.
 export const urlPattern =
-  /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\w\-._~:/?#[\]@!$&'()*+,;=%]*)*\/?$/i;
+  /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\w\-._~:/?#[\]@!$&'()*+,;=%]*)$/i;
+
+// Upper bounds on stored text, far above normal use. Lists return whole rows, so
+// one oversized row would make every page that shows it slow or fail.
+const MAX_URL_LENGTH = 4000;
+const MAX_SHORT_TEXT_LENGTH = 1000;
+const MAX_LONG_TEXT_LENGTH = 50_000;
+const MAX_LIST_ITEMS = 200;
+export const MAX_CHAT_MESSAGE_LENGTH = 200_000;
+
+type SizedInput = Record<string, string | string[] | undefined>;
+
+/**
+ * Reject text over `max` characters, or lists over `MAX_LIST_ITEMS` entries.
+ * Values equal to `stored` pass, so an old oversized one does not block editing
+ * the rest.
+ */
+function assertTextSize(input: SizedInput, max: number, stored: Record<string, unknown>): void {
+  for (const [key, value] of Object.entries(input)) {
+    if (value === undefined || JSON.stringify(value) === JSON.stringify(stored[key])) continue;
+    const texts = typeof value === 'string' ? [value] : value;
+    if (texts.length > MAX_LIST_ITEMS || texts.some((text) => text.length > max)) {
+      throw new ConvexError(ErrorCode.INPUT_TOO_LONG);
+    }
+  }
+}
+
+export const assertUrlSize = (input: SizedInput, stored: Record<string, unknown> = {}) =>
+  assertTextSize(input, MAX_URL_LENGTH, stored);
+export const assertShortTextSize = (input: SizedInput, stored: Record<string, unknown> = {}) =>
+  assertTextSize(input, MAX_SHORT_TEXT_LENGTH, stored);
+export const assertLongTextSize = (input: SizedInput, stored: Record<string, unknown> = {}) =>
+  assertTextSize(input, MAX_LONG_TEXT_LENGTH, stored);
 
 // Showcase validators
 export const showcaseValidator = {
@@ -33,7 +66,7 @@ export const showcaseValidator = {
 
 // Validate if a string is a valid URL
 export function isValidUrl(url: string): boolean {
-  return urlPattern.test(url);
+  return url.length <= MAX_URL_LENGTH && urlPattern.test(url.trim());
 }
 
 // Validate if at least one URL field is provided
@@ -241,7 +274,7 @@ export function normalizeSocialLinks(links: string[] | undefined): string[] | un
   if (links === undefined) return undefined;
   const normalized = links.flatMap((link) => {
     const trimmed = link.trim();
-    if (!trimmed) return [];
+    if (!trimmed || trimmed.length > MAX_URL_LENGTH) return [];
     const candidate = /^[a-z][a-z\d+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
     return isWebUrl(candidate) ? [candidate] : [];
   });

@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation } from 'convex/react';
 import { api } from '@convex/_generated/api';
-import { MessageSquare, Settings, Plus, Trash2, ChevronDown } from 'lucide-react';
+import { MessageSquare, Settings, Plus, Trash2, ChevronDown, X } from 'lucide-react';
 import { Button } from '@/components/uis/Button';
 import TypingHeading from '@/components/uis/TypingHeading';
 import { useAuthStore } from '@/stores/authStore';
@@ -27,6 +27,8 @@ export default function ChatGptPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedModel, setSelectedModel] = useState<GptModel>('gpt-4.1');
   const [showModelDropdown, setShowModelDropdown] = useState(false);
+  // Below `md` the conversation list covers the chat and opens on demand.
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   // Queries - only fetch when authenticated
   const conversations = useQuery(api.chats.query.getConversations, isAuthenticated ? {} : 'skip');
@@ -73,6 +75,7 @@ export default function ChatGptPage() {
       });
       setError(null);
       setSelectedConversationId(conversationId);
+      setIsSidebarOpen(false);
     } catch (error) {
       devConsole.error('Failed to create conversation:', error);
       setError(userFacingErrorMessage(error, t('errors.conversationCreateFailed')));
@@ -102,6 +105,8 @@ export default function ChatGptPage() {
       // No need to call HTTP endpoint manually - the useStream hook will handle it
     } catch (error) {
       devConsole.error('Failed to send message:', error);
+      // Give the text back; the input is locked while sending, so nothing newer is lost.
+      setMessage(userMessage);
       // Matching on `error.message` was dead code: production Convex redacts a
       // thrown Error to "[CONVEX M(...)] ... Server Error". Specific causes now
       // arrive as ConvexError i18n-key payloads, which the helper translates.
@@ -144,13 +149,13 @@ export default function ChatGptPage() {
   }
 
   return (
-    <div className="flex h-full bg-gray-50 dark:bg-zinc-900 w-full max-w-full overflow-hidden">
+    <div className="relative flex h-full bg-gray-50 dark:bg-zinc-900 w-full max-w-full overflow-hidden">
       {/* Main content on the left */}
       <div className="flex-1 flex flex-col min-h-0 min-w-0">
         {selectedConversationId ? (
           <>
             {/* Model Selection Header */}
-            <div className="border-b border-gray-200 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-900 p-3 flex justify-center">
+            <div className="border-b border-gray-200 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-900 p-3 flex items-center justify-center gap-2">
               <div className="relative">
                 <button
                   type="button"
@@ -199,6 +204,17 @@ export default function ChatGptPage() {
                   </div>
                 )}
               </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-expanded={isSidebarOpen}
+                aria-label={t('chat.conversations')}
+                title={t('chat.conversations')}
+                onClick={() => setIsSidebarOpen(true)}
+                className="md:hidden"
+              >
+                <MessageSquare size={16} />
+              </Button>
             </div>
 
             {/* Messages */}
@@ -256,7 +272,13 @@ export default function ChatGptPage() {
 
       {/* Chat Sidebar on the right - only show if there are conversations */}
       {conversations && conversations.length > 0 && (
-        <div className="w-72 border-l border-gray-200 dark:border-zinc-800 flex flex-col bg-gray-50 dark:bg-zinc-900 flex-shrink-0 h-full">
+        <div
+          className={cn(
+            'absolute inset-y-0 right-0 z-20 w-72 max-w-full md:static',
+            'border-l border-gray-200 dark:border-zinc-800 flex-col bg-gray-50 dark:bg-zinc-900 flex-shrink-0 h-full',
+            isSidebarOpen ? 'flex' : 'hidden md:flex',
+          )}
+        >
           <div className="p-4 border-b border-gray-200 dark:border-zinc-800 flex-shrink-0">
             <div className="flex items-center justify-between mb-4">
               <TypingHeading className="text-lg font-bold text-gray-900 dark:text-white">
@@ -274,6 +296,15 @@ export default function ChatGptPage() {
                 className="text-gray-600 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-zinc-800"
               >
                 <Settings size={16} />
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={t('common.close')}
+                onClick={() => setIsSidebarOpen(false)}
+                className="md:hidden"
+              >
+                <X size={16} />
               </Button>
             </div>
             <Button
@@ -298,7 +329,10 @@ export default function ChatGptPage() {
                 <button
                   type="button"
                   aria-current={selectedConversationId === conversation._id || undefined}
-                  onClick={() => setSelectedConversationId(conversation._id)}
+                  onClick={() => {
+                    setSelectedConversationId(conversation._id);
+                    setIsSidebarOpen(false);
+                  }}
                   className="min-w-0 flex-1 text-left"
                 >
                   <span className="block truncate text-sm font-medium text-gray-900 dark:text-white">

@@ -136,11 +136,11 @@ describe('the chat stream endpoint', () => {
     const { conversationId, streamId } = await ask(ada.as);
 
     const sent: (string | null)[] = [];
-    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    globalThis.fetch = async (_url: unknown, init?: RequestInit) => {
       sent.push(new Headers(init?.headers).get('authorization'));
       const chunk = JSON.stringify({ choices: [{ delta: { content: 'Hi Ada' } }] });
       return new Response(`data: ${chunk}\n\ndata: [DONE]\n\n`);
-    }) as typeof fetch;
+    };
 
     expect((await start(t, streamId)).status).toBe(401);
     expect((await start(eve.as, streamId)).status).toBe(404);
@@ -187,4 +187,16 @@ describe('the chat stream endpoint', () => {
     process.env.CHAT_KEY_SECRET = btoa('fedcba9876543210fedcba9876543210');
     expect(await (await start(as, streamId)).text()).toContain('enter it again');
   });
+});
+
+test('a deleted conversation reads as empty, and another member’s stays closed', async () => {
+  const t = createBackend();
+  const { as } = await addMember(t, 'Ada');
+  const eve = await addMember(t, 'Eve');
+  const conversationId = await as.mutation(api.chats.mutation.createConversation, { title: 'A' });
+  await expect(eve.as.query(api.chats.query.getMessages, { conversationId })).rejects.toThrow(
+    'access denied',
+  );
+  await as.mutation(api.chats.mutation.deleteConversation, { conversationId });
+  expect(await as.query(api.chats.query.getMessages, { conversationId })).toEqual([]);
 });

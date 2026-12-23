@@ -2,10 +2,23 @@
 
 import { internalAction } from '../_generated/server';
 import { v } from 'convex/values';
+import { escapeSlackText } from '../utils/slack';
 
 // Webhook URLs from environment variables (only set in production deployment)
 const SLACK_WEBHOOK_URL = process.env.SLACK_WEBHOOK_URL;
 const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL;
+
+/**
+ * A missing webhook is normal locally, but in production it means announcements
+ * are silently not going out — the one case worth failing loudly for.
+ */
+function missingWebhook(name: string): { success: false; error: string } {
+  if (process.env.ENVIRONMENT === 'production') {
+    throw new Error(`${name} is not configured on a production deployment`);
+  }
+  console.log(`${name} is not configured, skipping notification`);
+  return { success: false, error: `${name} not configured` };
+}
 
 // Send notification to Slack when a new post is created
 export const sendSlackNotification = internalAction({
@@ -21,8 +34,7 @@ export const sendSlackNotification = internalAction({
   }),
   handler: async (ctx, args) => {
     if (!SLACK_WEBHOOK_URL) {
-      console.log('SLACK_WEBHOOK_URL is not configured, skipping notification');
-      return { success: false, error: 'SLACK_WEBHOOK_URL not configured' };
+      return missingWebhook('SLACK_WEBHOOK_URL');
     }
 
     try {
@@ -47,11 +59,11 @@ export const sendSlackNotification = internalAction({
             fields: [
               {
                 type: 'mrkdwn',
-                text: `*제목:*\n${args.title}`,
+                text: `*제목:*\n${escapeSlackText(args.title)}`,
               },
               {
                 type: 'mrkdwn',
-                text: `*카테고리:*\n${args.category}`,
+                text: `*카테고리:*\n${escapeSlackText(args.category)}`,
               },
             ],
           },
@@ -59,7 +71,7 @@ export const sendSlackNotification = internalAction({
             type: 'section',
             text: {
               type: 'mrkdwn',
-              text: `*내용:*\n${truncatedContent}`,
+              text: `*내용:*\n${escapeSlackText(truncatedContent)}`,
             },
           },
           {
@@ -90,18 +102,21 @@ export const sendSlackNotification = internalAction({
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error('Slack webhook error:', errorText);
-        return { success: false, error: errorText };
+        throw new Error(
+          `Slack webhook rejected the message (HTTP ${response.status}): ${errorText.slice(0, 300)}`,
+        );
       }
 
       console.log('Slack notification sent successfully for post:', args.postId);
       return { success: true };
     } catch (error) {
+      // Rethrow. Every caller ignores the return value, and a scheduled action
+      // that resolves is recorded as "success" in _scheduled_functions — so a
+      // returned failure vanishes as soon as logs rotate, which is exactly how
+      // a silently undelivered announcement goes unnoticed for days. Throwing
+      // records the error against the scheduled job permanently.
       console.error('Failed to send Slack notification:', error);
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Unknown error',
-      };
+      throw error;
     }
   },
 });
@@ -120,8 +135,7 @@ export const sendDiscordNotification = internalAction({
   }),
   handler: async (ctx, args) => {
     if (!DISCORD_WEBHOOK_URL) {
-      console.log('DISCORD_WEBHOOK_URL is not configured, skipping notification');
-      return { success: false, error: 'DISCORD_WEBHOOK_URL not configured' };
+      return missingWebhook('DISCORD_WEBHOOK_URL');
     }
 
     try {
@@ -163,18 +177,17 @@ export const sendDiscordNotification = internalAction({
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error('Discord webhook error:', errorText);
-        return { success: false, error: errorText };
+        throw new Error(
+          `Discord webhook rejected the message (HTTP ${response.status}): ${errorText.slice(0, 300)}`,
+        );
       }
 
       console.log('Discord notification sent successfully for post:', args.postId);
       return { success: true };
     } catch (error) {
+      // See the note in sendSlackNotification: a returned failure is invisible.
       console.error('Failed to send Discord notification:', error);
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Unknown error',
-      };
+      throw error;
     }
   },
 });

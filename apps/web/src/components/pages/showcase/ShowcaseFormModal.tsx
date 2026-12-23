@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useMutation } from 'convex/react';
 import { api } from '@convex/_generated/api';
-import { Id } from '@convex/_generated/dataModel';
 import { ShowcaseItemType } from './ShowcaseItem';
 import { ShowcaseCategoryType } from '@convex/constants';
+import { isValidUrl } from '@convex/validators';
 import { X } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { cn } from '@/lib/utils';
 import { devConsole } from '@/lib/utils';
+import { userFacingErrorMessage } from '@/lib/errors';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../uis/Button';
 
@@ -181,16 +182,6 @@ const ShowcaseFormModal = ({
     setIsDirty(true);
   };
 
-  // Add URL validation utility
-  const isValidUrl = (url: string): boolean => {
-    if (!url.trim()) return true; // Empty is allowed, required check is separate
-
-    // More comprehensive URL pattern that supports query parameters, hashes, and special characters
-    const pattern =
-      /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\w\-._~:/?#[\]@!$&'()*+,;=%]*)*\/?$/i;
-    return pattern.test(url);
-  };
-
   // Add a paste handler to remove http:// or https:// prefix
   // Only rewrites a paste that replaces the whole field; a partial paste keeps
   // the browser's cursor and selection behavior.
@@ -286,7 +277,7 @@ const ShowcaseFormModal = ({
       if (isEditMode && showcase) {
         // Update existing showcase
         await updateShowcase({
-          showcaseId: showcase._id as Id<'showcases'>,
+          showcaseId: showcase._id,
           ...showcaseData,
         });
         setSuccessMessage(t('showcase.form.success.updated'));
@@ -302,7 +293,7 @@ const ShowcaseFormModal = ({
       }, 1000);
     } catch (error) {
       devConsole.error('Error submitting showcase:', error);
-      setError(t('showcase.form.error.general'));
+      setError(userFacingErrorMessage(error, t('showcase.form.error.general')));
     } finally {
       setIsSubmitting(false);
     }

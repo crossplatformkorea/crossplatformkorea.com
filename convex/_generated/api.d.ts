@@ -47,8 +47,11 @@ import type * as users_migrations from "../users/migrations.js";
 import type * as users_mutation from "../users/mutation.js";
 import type * as users_query from "../users/query.js";
 import type * as utils from "../utils.js";
+import type * as utils_boundedRead from "../utils/boundedRead.js";
 import type * as utils_mentions from "../utils/mentions.js";
 import type * as utils_notificationTarget from "../utils/notificationTarget.js";
+import type * as utils_postImages from "../utils/postImages.js";
+import type * as utils_slack from "../utils/slack.js";
 import type * as utils_slug from "../utils/slug.js";
 import type * as validators from "../validators.js";
 
@@ -98,8 +101,11 @@ declare const fullApi: ApiFromModules<{
   "users/mutation": typeof users_mutation;
   "users/query": typeof users_query;
   utils: typeof utils;
+  "utils/boundedRead": typeof utils_boundedRead;
   "utils/mentions": typeof utils_mentions;
   "utils/notificationTarget": typeof utils_notificationTarget;
+  "utils/postImages": typeof utils_postImages;
+  "utils/slack": typeof utils_slack;
   "utils/slug": typeof utils_slug;
   validators: typeof validators;
 }>;
