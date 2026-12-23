@@ -17,9 +17,10 @@ import { renderMentionsAndLinks } from '../../../../../utils/mentionUtils';
 import { createSignInHref } from '@/lib/authRedirect';
 import { useReducedMotion } from 'framer-motion';
 import { commentAnchorId } from '@/lib/notificationTarget';
+import { loadRouteModule } from '@/lib/routeImport';
 
 // Visitors who are not signed in never see the input.
-const CommentInput = lazy(() => import('../../../../uis/CommentInput'));
+const CommentInput = lazy(() => loadRouteModule(() => import('../../../../uis/CommentInput')));
 
 interface CommentsProps {
   postId: Id<'posts'>;

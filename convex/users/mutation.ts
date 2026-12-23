@@ -105,15 +105,21 @@ export const createOrUpdateUser = mutation({
 
     const requestedName = args.displayName?.trim();
     const displayName = requestedName ? validatedDisplayName(requestedName) : undefined;
-    if (displayName && (await isDisplayNameTaken(ctx, displayName, userId))) {
-      throw new ConvexError(ErrorCode.DISPLAY_NAME_TAKEN);
-    }
-
-    const socialLinks = normalizeSocialLinks(args.socialLinks);
     const existingProfile = await ctx.db
       .query('userProfiles')
       .withIndex('by_user', (q) => q.eq('userId', userId))
       .first();
+    // Names from before the check can differ from another member's only by case.
+    // Keeping such a name must not block the rest of the profile.
+    if (
+      displayName &&
+      displayName !== existingProfile?.displayName &&
+      (await isDisplayNameTaken(ctx, displayName, userId))
+    ) {
+      throw new ConvexError(ErrorCode.DISPLAY_NAME_TAKEN);
+    }
+
+    const socialLinks = normalizeSocialLinks(args.socialLinks);
 
     if (existingProfile) {
       const updateFields: Partial<Doc<'userProfiles'>> = {};

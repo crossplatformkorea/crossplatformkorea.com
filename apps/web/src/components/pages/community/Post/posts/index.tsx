@@ -10,11 +10,12 @@ import { Button } from '@/components/uis/Button';
 import SignInAction from '@/components/uis/SignInAction';
 import TypingHeading from '@/components/uis/TypingHeading';
 import { useMetaTags } from '@/hooks/useMetaTags';
+import { loadRouteModule } from '@/lib/routeImport';
 import CategoriesBreadCrumbs from './CategoriesBreadCrumbs';
 import PostsSkeleton from './PostsSkeleton';
 import PostListItem from './PostListItem';
 
-const PostWriteModal = lazy(() => import('../PostWriteModal'));
+const PostWriteModal = lazy(() => loadRouteModule(() => import('../PostWriteModal')));
 
 const Posts = memo(function PostsPage() {
   const { t } = useTranslation();

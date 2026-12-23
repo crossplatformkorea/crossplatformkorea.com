@@ -64,6 +64,26 @@ describe('createOrUpdateUser', () => {
     ).rejects.toThrow('errors.profile.displayNameTaken');
   });
 
+  test('lets a member keep a name that differs from another only by case', async () => {
+    const t = createBackend();
+    await addMember(t, 'Ada');
+    const { userId, as } = await addMember(t, 'Grace');
+    // Stored before names were compared without case.
+    await t.run(async (ctx) => {
+      const profile = await ctx.db
+        .query('userProfiles')
+        .withIndex('by_user', (q) => q.eq('userId', userId))
+        .first();
+      await ctx.db.patch(profile!._id, { displayName: 'ada', displayNameLower: 'ada' });
+    });
+    await as.mutation(api.users.mutation.createOrUpdateUser, {
+      displayName: 'ada',
+      organization: 'CPK',
+    });
+    const me = await as.query(api.users.query.currentUser, {});
+    expect(me?.profile?.organization).toBe('CPK');
+  });
+
   test('requires sign-in', async () => {
     const t = createBackend();
     await expect(

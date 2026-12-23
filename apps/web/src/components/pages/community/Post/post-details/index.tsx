@@ -25,11 +25,12 @@ import { commentIdFromHash } from '@/lib/notificationTarget';
 import { postPublishedTime } from '@/lib/postTime';
 import { Button } from '@/components/uis/Button';
 import { useMetaTags } from '@/hooks/useMetaTags';
+import { loadRouteModule } from '@/lib/routeImport';
 import { buildBlogPosting, buildBreadcrumbs, buildFaqPage, buildVideoObject } from '@/lib/jsonLd';
 import { getCategoryByKey } from '@convex/constants';
 
 // Only the author can edit, so readers never download the editor.
-const PostWriteModal = lazy(() => import('../PostWriteModal'));
+const PostWriteModal = lazy(() => loadRouteModule(() => import('../PostWriteModal')));
 
 export default function PostDetailsPage() {
   const { isAuthenticated } = useAuthStore();

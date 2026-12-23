@@ -27,20 +27,30 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-async function cachedAsset(request) {
+async function storeAsset(request, response) {
   const cache = await caches.open(CACHE_NAME);
-  const cached = await cache.match(request);
+  await cache.put(request, response);
+  const assets = (await cache.keys()).filter((key) => !key.url.endsWith(OFFLINE_URL));
+  await Promise.all(
+    assets.slice(0, Math.max(0, assets.length - MAX_ASSETS)).map((key) => cache.delete(key)),
+  );
+}
+
+// The cache only saves a download. When it fails, for example because the disk
+// is full, the page must still get what the network returned.
+async function cachedAsset(event) {
+  const { request } = event;
+  const cached = await caches
+    .open(CACHE_NAME)
+    .then((cache) => cache.match(request))
+    .catch(() => undefined);
   if (cached) return cached;
 
   const response = await fetch(request);
   // Hosting can answer a missing file with index.html; never keep that as an asset.
   const isHtml = (response.headers.get('content-type') || '').includes('text/html');
   if (response.ok && !isHtml) {
-    await cache.put(request, response.clone());
-    const assets = (await cache.keys()).filter((key) => !key.url.endsWith(OFFLINE_URL));
-    await Promise.all(
-      assets.slice(0, Math.max(0, assets.length - MAX_ASSETS)).map((key) => cache.delete(key)),
-    );
+    event.waitUntil(storeAsset(request, response.clone()).catch(() => undefined));
   }
   return response;
 }
@@ -56,7 +66,7 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL)));
   } else if (HASHED_ASSET.test(url.pathname)) {
-    event.respondWith(cachedAsset(request));
+    event.respondWith(cachedAsset(event));
   }
 });
 
