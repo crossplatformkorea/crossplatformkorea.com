@@ -52,7 +52,7 @@ export default function ProfileDisplay({
     };
 
     // Call the original handler
-    handleInputChange(syntheticEvent as React.ChangeEvent<HTMLInputElement>);
+    handleInputChange(syntheticEvent);
 
     // Validate username
     let hasError = false;
@@ -101,15 +101,18 @@ export default function ProfileDisplay({
             )}
 
             {/* Overlay for image upload */}
-            <div
+            <button
+              type="button"
+              aria-label={t('profile.buttons.changeImage')}
+              title={t('profile.buttons.changeImage')}
               className={cn(
-                'absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 cursor-pointer',
-                'group-hover:opacity-100 transition-opacity',
+                'absolute inset-0 rounded-2xl bg-black/50 flex items-center justify-center opacity-0 cursor-pointer',
+                'group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-60 transition-opacity',
               )}
               onClick={triggerFileInput}
             >
               <Camera className="w-6 h-6 text-white" />
-            </div>
+            </button>
           </div>
 
           {/* Hidden file input */}
@@ -126,9 +129,12 @@ export default function ProfileDisplay({
         <div className="flex-grow grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
           {/* Display Name */}
           <div>
-            <label className="field-label">{t('profile.fields.displayName.label')}</label>
+            <label htmlFor="profile-displayName" className="field-label">
+              {t('profile.fields.displayName.label')}
+            </label>
             <input
               type="text"
+              id="profile-displayName"
               name="displayName"
               value={formValues.displayName}
               onChange={handleDisplayNameChange}
@@ -146,9 +152,12 @@ export default function ProfileDisplay({
 
           {/* 실명 (Real Name) */}
           <div>
-            <label className="field-label">{t('profile.fields.realName.label')}</label>
+            <label htmlFor="profile-realName" className="field-label">
+              {t('profile.fields.realName.label')}
+            </label>
             <input
               type="text"
+              id="profile-realName"
               name="realName"
               value={formValues.realName}
               onChange={handleInputChange}
@@ -158,9 +167,12 @@ export default function ProfileDisplay({
 
           {/* 소속 (Organization) - Takes full width on larger screens */}
           <div className="md:col-span-2">
-            <label className="field-label">{t('profile.fields.organization.label')}</label>
+            <label htmlFor="profile-organization" className="field-label">
+              {t('profile.fields.organization.label')}
+            </label>
             <input
               type="text"
+              id="profile-organization"
               name="organization"
               value={formValues.organization}
               onChange={handleInputChange}

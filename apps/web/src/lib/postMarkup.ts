@@ -9,6 +9,18 @@ interface MarkupNode {
   children?: MarkupNode[];
 }
 
+/**
+ * The part of a node where asterisks are literal: code, addresses and image
+ * text. A link keeps its label open to emphasis; only `](address)` is literal.
+ */
+function literalRange(node: MarkupNode): { start: number; end: number } | null {
+  if (!['code', 'inlineCode', 'image', 'definition', 'link'].includes(node.type)) return null;
+  const label = node.type === 'link' ? node.children?.[node.children.length - 1] : undefined;
+  const start = label ? label.position?.end.offset : node.position?.start.offset;
+  const end = node.position?.end.offset;
+  return start === undefined || end === undefined ? null : { start, end };
+}
+
 /** Keep literal code intact while supporting emphasis inside legacy HTML posts. */
 export function preprocessPostMarkdown(content: string): string {
   // Protect code before processing emphasis, including emphasis around inline code.
@@ -23,17 +35,13 @@ export function preprocessPostMarkdown(content: string): string {
   // ASCII tag folding preserves offsets even when Unicode case folding expands text.
   const lowerContent = content.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
   const ranges: { start: number; end: number }[] = [];
-  // Reuse the Markdown parser's source ranges for CommonMark fences and code spans.
+  // Reuse the Markdown parser's source ranges for CommonMark fences, code spans and links.
   const pending: MarkupNode[] = [parser.parse(content)];
   while (pending.length) {
     const node = pending.pop()!;
-    if (node.type === 'code' || node.type === 'inlineCode') {
-      const start = node.position?.start.offset;
-      const end = node.position?.end.offset;
-      if (start !== undefined && end !== undefined) ranges.push({ start, end });
-    } else if (node.children) {
-      for (const child of node.children) pending.push(child);
-    }
+    const literal = literalRange(node);
+    if (literal) ranges.push(literal);
+    for (const child of node.children ?? []) pending.push(child);
   }
   // Legacy HTML code is opaque to the Markdown parser; protect it separately.
   const markdownRanges = [...ranges].sort((a, b) => a.start - b.start);
@@ -53,6 +61,10 @@ export function preprocessPostMarkdown(content: string): string {
     ranges.push({ start: match.index, end });
     opening.lastIndex = end;
   }
+  // Attributes, such as an image address, are not prose either.
+  for (const tag of content.matchAll(/<\/?[a-z][^<>]*>/gi)) {
+    ranges.push({ start: tag.index, end: tag.index + tag[0].length });
+  }
   const merged: typeof ranges = [];
   for (const range of ranges.sort((a, b) => a.start - b.start)) {
     const previous = merged[merged.length - 1];
@@ -66,10 +78,12 @@ export function preprocessPostMarkdown(content: string): string {
     cursor = range.end;
   }
   parts.push(content.slice(cursor));
+  // As in Markdown, a marker touches the text it emphasizes. Without that rule
+  // the bullets of a `* one` list, or `2 * 3 * 4`, would read as emphasis.
   return parts
     .join('')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em>$1</em>')
+    .replace(/(?<!\\)\*\*(?!\s)([^*\n]+)(?<![\s\\])\*\*/g, '<strong>$1</strong>')
+    .replace(/(?<![*\\])\*(?!\s)([^*\n]+)(?<![\s\\])\*(?!\*)/g, '<em>$1</em>')
     .replace(
       new RegExp(`${marker}(\\d+)${marker}`, 'g'),
       (_, index: string) => code[Number(index)],

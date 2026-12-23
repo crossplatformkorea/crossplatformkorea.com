@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { api } from '../../convex/_generated/api';
+import { api, internal } from '../../convex/_generated/api';
+import type { Id } from '../../convex/_generated/dataModel';
 import { extractMentions, resolveMentions } from '../../convex/utils/mentions';
 import { addMember, createBackend, postFields } from './setup';
 
@@ -83,7 +84,7 @@ describe('createPost', () => {
     const postId = await as.mutation(api.posts.mutation.createPost, {
       ...draftInput,
       status: 'draft',
-      content: `![x](${kept.url})`,
+      content: `![x](${kept.url} "A title")`,
       storageIds: [kept.storageId, dropped.storageId],
     });
     const files = await t.run((ctx) => ctx.db.query('files').collect());
@@ -184,4 +185,106 @@ describe('a feature request link', () => {
       await t.query(api.featureRequests.query.getComments, { featureRequestId: 'nope' }),
     ).toEqual([]);
   });
+});
+
+test('the cron publishes a due post behind many scheduled later ones', async () => {
+  const t = createBackend();
+  const inAYear = new Date(Date.now() + 365 * 86_400_000).toISOString();
+  const due = await t.run(async (ctx) => {
+    for (let i = 0; i < 120; i++) {
+      await ctx.db.insert('posts', { ...postFields, status: 'scheduled', publishAt: inAYear });
+    }
+    return {
+      utc: await ctx.db.insert('posts', {
+        ...postFields,
+        status: 'scheduled',
+        publishAt: new Date(Date.now() - 60_000).toISOString(),
+      }),
+      // The same moment as a script may store it: Seoul time with its offset.
+      seoul: await ctx.db.insert('posts', {
+        ...postFields,
+        status: 'scheduled',
+        publishAt: `${new Date(Date.now() + 9 * 3_600_000 - 60_000).toISOString().slice(0, 19)}+09:00`,
+      }),
+      soon: await ctx.db.insert('posts', {
+        ...postFields,
+        status: 'scheduled',
+        publishAt: new Date(Date.now() + 3_600_000).toISOString(),
+      }),
+    };
+  });
+  const { published } = await t.mutation(internal.posts.admin.publishDuePosts, {});
+  expect(published).toBe(2);
+  const status = (id: Id<'posts'>) => t.run(async (ctx) => (await ctx.db.get(id))?.status);
+  expect(await status(due.utc)).toBe('published');
+  expect(await status(due.seoul)).toBe('published');
+  expect(await status(due.soon)).toBe('scheduled');
+});
+
+test('a visitor sees published posts behind an author’s drafts', async () => {
+  const t = createBackend();
+  const { userId, as } = await addMember(t, 'Ada');
+  const publicId = await t.run(async (ctx) => {
+    const id = await ctx.db.insert('posts', { ...postFields, authorId: userId });
+    for (let i = 0; i < 12; i++) {
+      await ctx.db.insert('posts', { ...postFields, authorId: userId, status: 'draft' });
+    }
+    return id;
+  });
+  const args = { authorId: userId, limit: 5 };
+  const seen = await t.query(api.posts.query.getPostsByAuthor, args);
+  expect(seen.map((post) => post._id)).toEqual([publicId]);
+  expect(await as.query(api.posts.query.getPostsByAuthor, args)).toHaveLength(5);
+});
+
+test('oversized tags are refused, but stored ones do not block an edit', async () => {
+  const t = createBackend();
+  const { userId, as } = await addMember(t, 'Ada');
+  const tags = ['x'.repeat(5000)];
+  await expect(
+    as.mutation(api.posts.mutation.createPost, { ...draftInput, status: 'draft', tags }),
+  ).rejects.toThrow('errors.inputTooLong');
+  const postId = await t.run((ctx) =>
+    ctx.db.insert('posts', { ...postFields, tags, authorId: userId }),
+  );
+  await as.mutation(api.posts.mutation.updatePost, { postId, title: 'Renamed', tags });
+  expect((await as.query(api.posts.query.getById, { id: postId }))?.title).toBe('Renamed');
+});
+
+test('feature requests are ordered by votes across pages', async () => {
+  const t = createBackend();
+  await t.run(async (ctx) => {
+    for (const votes of [1, 5, 3, 9]) {
+      const row = { title: 'x', description: '', status: 'requested', userId: 'u', voterIds: [] };
+      await ctx.db.insert('featureRequests', { ...row, votes });
+      await ctx.db.insert('featureRequests', { ...row, votes: votes + 100, deletedAt: 1 });
+    }
+  });
+  const list = (cursor: string | null) =>
+    t.query(api.featureRequests.query.getAll, { paginationOpts: { numItems: 2, cursor } });
+  const first = await list(null);
+  const second = await list(first.continueCursor);
+  expect([...first.page, ...second.page].map(({ votes }) => votes)).toEqual([9, 5, 3, 1]);
+});
+
+test('a missing Slack webhook fails in production only', async () => {
+  const t = createBackend();
+  const postId = await t.run((ctx) => ctx.db.insert('posts', postFields));
+  const send = () =>
+    t.action(internal.posts.action.sendSlackNotification, {
+      postId,
+      title: 'Hello',
+      content: 'World',
+      category: 'NEWS',
+    });
+  const environment = process.env.ENVIRONMENT;
+  try {
+    delete process.env.ENVIRONMENT;
+    expect((await send()).success).toBe(false);
+    process.env.ENVIRONMENT = 'production';
+    await expect(send()).rejects.toThrow('SLACK_WEBHOOK_URL is not configured');
+  } finally {
+    if (environment === undefined) delete process.env.ENVIRONMENT;
+    else process.env.ENVIRONMENT = environment;
+  }
 });

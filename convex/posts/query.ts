@@ -4,6 +4,7 @@ import { CATEGORIES } from '../constants';
 import { paginationOptsValidator } from 'convex/server';
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { Doc, Id } from '../_generated/dataModel';
+import { takeWithinBudget } from '../utils/boundedRead';
 import { clampLimit } from '../validators';
 import { isPublicPost, takePublicPosts } from './visibility';
 
@@ -80,7 +81,7 @@ export const getAllPostsForSitemap = query({
   args: {},
   handler: async (ctx) => {
     // Fetch all posts, but only return necessary fields for sitemap
-    const posts = await ctx.db.query('posts').order('desc').collect();
+    const posts = await takeWithinBudget(ctx.db.query('posts').order('desc'));
 
     return publicOnly(posts).map((post) => ({
       _id: post._id,
@@ -279,7 +280,7 @@ export const getRecentPosts = query({
 export const getTags = query({
   returns: v.array(v.string()),
   handler: async (ctx) => {
-    const posts = await ctx.db.query('posts').collect();
+    const posts = await takeWithinBudget(ctx.db.query('posts').order('desc'));
     // Extract unique tags from all posts
     const tagsSet = new Set<string>();
 
@@ -325,16 +326,13 @@ export const getPostsByAuthor = query({
     }),
   ),
   handler: async (ctx, args) => {
-    const posts = await ctx.db
+    const posts = ctx.db
       .query('posts')
       .withIndex('by_author', (q) => q.eq('authorId', args.authorId))
-      .order('desc')
-      .take(clampLimit(args.limit, 10, 100));
+      .order('desc');
+    const limit = clampLimit(args.limit, 10, 100);
 
     const userId = await getAuthUserId(ctx);
-    if (userId === args.authorId) {
-      return posts;
-    }
-    return publicOnly(posts);
+    return userId === args.authorId ? await posts.take(limit) : await takePublicPosts(posts, limit);
   },
 });

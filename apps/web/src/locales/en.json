@@ -58,6 +58,7 @@
   },
   "errors": {
     "general": "An error occurred. Please try again.",
+    "inputTooLong": "The text you entered is too long. Please shorten it and try again.",
     "titleRequired": "Title is required",
     "contentRequired": "Content is required",
     "postCreationFailed": "Failed to create post. Please try again.",
@@ -130,6 +131,7 @@
     "personalInfo": "Personal Information",
     "buttons": {
       "signOut": "Sign out",
+      "changeImage": "Change Image",
       "removeImage": "Remove Image"
     },
     "sections": {
@@ -419,6 +421,7 @@
     "tagsLabel": "Tags",
     "tagsPlaceholder": "Add tags (Press Enter or comma to add)",
     "addTag": "Add Tag",
+    "contentLabel": "Content",
     "contentPlaceholder": "Write your post content here…",
     "previewTitle": "Post Preview",
     "previewPlaceholder": "Content preview will appear here",
@@ -736,6 +739,7 @@
     "send": "Send",
     "sending": "Sending…",
     "newChat": "New Chat",
+    "copyMessage": "Copy message",
     "conversations": "Conversations",
     "noConversations": "No conversations yet",
     "typeMessage": "Type your message…",

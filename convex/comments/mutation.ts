@@ -165,7 +165,7 @@ export const toggleLike = mutation({
       const likeCount = (comment.likeCount || 0) + 1;
       await ctx.db.patch(args.commentId, {
         // 수정: 타입 단언 사용
-        likedBy: [...likedBy, userId as Id<'users'>],
+        likedBy: [...likedBy, userId],
         likeCount: likeCount,
       });
 

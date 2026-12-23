@@ -32,11 +32,11 @@ export default function FeatureRequestDetailPage() {
 
   const featureRequest = useQuery(
     api.featureRequests.query.getById,
-    featureRequestId ? { id: featureRequestId as Id<'featureRequests'> } : 'skip',
+    featureRequestId ? { id: featureRequestId } : 'skip',
   );
   const comments = useQuery(
     api.featureRequests.query.getComments,
-    featureRequestId ? { featureRequestId: featureRequestId as Id<'featureRequests'> } : 'skip',
+    featureRequestId ? { featureRequestId: featureRequestId } : 'skip',
   );
   const currentUser = useQuery(api.users.query.currentUser);
 
@@ -49,13 +49,15 @@ export default function FeatureRequestDetailPage() {
     featureRequest
       ? {
           title: `${featureRequest.title} | ${t('featureRequest.title')} | Cross-Platform Korea`,
-          description:
-            featureRequest.description?.slice(0, 160) || featureRequest.title,
+          description: featureRequest.description?.slice(0, 160) || featureRequest.title,
           canonical: `/feature-request/${featureRequest._id}`,
           ogUrl: `/feature-request/${featureRequest._id}`,
           ogType: 'article',
         }
-      : { title: `${t('featureRequest.title')} | Cross-Platform Korea`, noindex: featureRequest === null },
+      : {
+          title: `${t('featureRequest.title')} | Cross-Platform Korea`,
+          noindex: featureRequest === null,
+        },
   );
 
   const [commentContent, setCommentContent] = useState('');

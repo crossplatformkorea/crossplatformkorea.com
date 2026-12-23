@@ -4,18 +4,13 @@ import { StreamId } from '@convex-dev/persistent-text-streaming';
 import { useAuthToken } from '@convex-dev/auth/react';
 import ReactMarkdown from 'react-markdown';
 import { postHtmlPlugins } from '@/lib/postHtml';
+import { preprocessPostMarkdown } from '@/lib/postMarkup';
 import remarkGfm from 'remark-gfm';
 import { Copy, Check } from 'lucide-react';
-
-// 마크다운 bold/italic을 HTML로 전처리 (HTML과 마크다운이 섞여있을 때 파싱 문제 해결)
-function preprocessMarkdown(content: string): string {
-  let processed = content.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-  processed = processed.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g, '<em>$1</em>');
-  return processed;
-}
 import { Message } from './types';
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/uis/Button';
+import { t } from '@/lib/i18n';
 
 export function StreamingMessage({ message }: { message: Message }) {
   const [copied, setCopied] = useState(false);
@@ -71,13 +66,13 @@ export function StreamingMessage({ message }: { message: Message }) {
     <div className="relative group">
       {/* Copy button - only show when not actively streaming and has content */}
       {!isActive && displayText && (
-        <div className="absolute top-0 right-0 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="absolute top-0 right-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
           <Button
             variant="ghost"
             size="sm"
             onClick={() => void handleCopy()}
             className="p-1 h-auto w-auto hover:bg-gray-200 dark:hover:bg-zinc-700 rounded"
-            title="Copy message"
+            title={t('chat.copyMessage')}
           >
             {copied ? (
               <Check size={14} className="text-green-600 dark:text-green-400" />
@@ -207,7 +202,7 @@ export function StreamingMessage({ message }: { message: Message }) {
             ),
           }}
         >
-          {preprocessMarkdown(displayText)}
+          {preprocessPostMarkdown(displayText)}
         </ReactMarkdown>
         {isActive && (
           <span className="inline-block w-2 h-5 bg-current opacity-75 animate-pulse ml-1" />

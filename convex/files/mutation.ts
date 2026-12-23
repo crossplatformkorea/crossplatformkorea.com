@@ -66,7 +66,7 @@ export const saveFileMetadata = mutation({
       storageId: args.storageId,
       fileName: args.fileName,
       contentType: args.contentType,
-      userId: userId as Id<'users'>,
+      userId: userId,
       url: url, // Store the URL in the database
     });
 

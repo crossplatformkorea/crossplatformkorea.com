@@ -26,19 +26,17 @@ export const getAll = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, args) => {
     const viewerId = await getAuthUserId(ctx);
-    // Use a simple query with filter to exclude soft-deleted items
+    // The index orders the whole list, so later pages never outrank earlier ones.
     const results = await ctx.db
       .query("featureRequests")
+      .withIndex("by_votes")
+      .order("desc")
       .filter((q) => q.eq(q.field("deletedAt"), undefined)) // Filter out soft-deleted requests
       .paginate(args.paginationOpts);
 
-    // Sort the results after fetching (for now)
-    // Note: this isn't ideal for large datasets but will work for development
     return {
       ...results,
-      page: results.page
-        .sort((a, b) => b.votes - a.votes)
-        .map((request) => toPublicRequest(request, viewerId)),
+      page: results.page.map((request) => toPublicRequest(request, viewerId)),
     };
   },
 });

@@ -48,7 +48,7 @@ export default function ProfilePage() {
   const [isImageDeleted, setIsImageDeleted] = useState(false);
 
   // State for social links
-  const [socialLinks, setSocialLinks] = useState<string[]>([]);
+  const [socialLinks, setSocialLinks] = useState<string[]>(['']);
 
   // State for tags
   const [tags, setTags] = useState<string[]>([]);
@@ -121,45 +121,12 @@ export default function ProfilePage() {
     return formChanged || tagsChanged || linksChanged || selectedImage !== null || isImageDeleted;
   };
 
-  // Set image preview when user has an avatar and initialize social links and tags
-  useEffect(() => {
-    if (currentUser?.avatarUrl) {
-      setImagePreview(currentUser.avatarUrl);
-    }
-
-    // Initialize social links from user profile
-    if (currentUser?.profile?.socialLinks && currentUser.profile.socialLinks.length > 0) {
-      setSocialLinks(currentUser.profile.socialLinks);
-    } else {
-      // Start with one empty link if none exist
-      setSocialLinks(['']);
-    }
-
-    // Initialize tags from user profile
-    if (currentUser?.profile?.tags && currentUser.profile.tags.length > 0) {
-      setTags(currentUser.profile.tags);
-    }
-
-    // Save original data for change detection
-    if (currentUser?.profile) {
-      setOriginalData({
-        displayName: currentUser.profile.displayName || '',
-        description: currentUser.profile.description || '',
-        lookingFor: currentUser.profile.lookingFor || '',
-        expectations: currentUser.profile.expectations || '',
-        realName: currentUser.profile.name || '',
-        organization: currentUser.profile.organization || '',
-        socialLinks: currentUser.profile.socialLinks || [''],
-        tags: currentUser.profile.tags || [],
-      });
-    }
-  }, [currentUser?.avatarUrl, currentUser?.profile]);
-
   // Handle image selection
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       setSelectedImage(file);
+      setIsImageDeleted(false);
 
       // Create a preview URL
       const reader = new FileReader();
@@ -256,19 +223,28 @@ export default function ProfilePage() {
     organization: '',
   });
 
-  // Update form state when user data is loaded
+  // Load the saved profile into the form. It is a live query, so a change made
+  // elsewhere, such as switching the language, must not replace unsaved edits.
+  const hasUnsavedEdits = hasProfileChanged();
+  const profile = currentUser?.profile;
+  const savedAvatarUrl = currentUser?.avatarUrl;
   useEffect(() => {
-    if (currentUser?.profile) {
-      setFormValues({
-        displayName: currentUser.profile.displayName || '',
-        description: currentUser.profile.description || '',
-        lookingFor: currentUser.profile.lookingFor || '',
-        expectations: currentUser.profile.expectations || '',
-        realName: currentUser.profile.name || '',
-        organization: currentUser.profile.organization || '',
-      });
-    }
-  }, [currentUser?.profile]);
+    if (!profile || hasUnsavedEdits) return;
+    const values = {
+      displayName: profile.displayName || '',
+      description: profile.description || '',
+      lookingFor: profile.lookingFor || '',
+      expectations: profile.expectations || '',
+      realName: profile.name || '',
+      organization: profile.organization || '',
+    };
+    const links = profile.socialLinks?.length ? profile.socialLinks : [''];
+    setFormValues(values);
+    setImagePreview(savedAvatarUrl ?? null);
+    setSocialLinks(links);
+    setTags(profile.tags || []);
+    setOriginalData({ ...values, socialLinks: links, tags: profile.tags || [] });
+  }, [profile, savedAvatarUrl, hasUnsavedEdits]);
 
   // Handle form input changes
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {

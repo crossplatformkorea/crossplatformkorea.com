@@ -12,9 +12,6 @@ export const registerSitemapRoutes = (http: HttpRouter) => {
       // Fetch all posts with pagination
       const posts = await ctx.runQuery(api.posts.query.getAllPostsForSitemap);
       
-      // Fetch all user profiles
-      const users = await ctx.runQuery(api.users.query.getAllUsersForSitemap);
-      
       // Generate sitemap XML
       const hostname = 'https://crossplatformkorea.com';
       
@@ -51,20 +48,8 @@ export const registerSitemapRoutes = (http: HttpRouter) => {
         }
       }
       
-      // Add all user profiles
-      if (users) {
-        for (const user of users) {
-          if (user.displayName) {
-            sitemap += `  <url>\n`;
-            sitemap += `    <loc>${hostname}/@${encodeURIComponent(user.displayName.toLowerCase())}</loc>\n`;
-            sitemap += `    <lastmod>${new Date(user._creationTime).toISOString()}</lastmod>\n`;
-            sitemap += `    <changefreq>monthly</changefreq>\n`;
-            sitemap += `    <priority>0.6</priority>\n`;
-            sitemap += `  </url>\n`;
-          }
-        }
-      }
-      
+      // Member profiles stay out: members did not ask search engines to list them.
+
       sitemap += '</urlset>';
       
       return new Response(sitemap, {

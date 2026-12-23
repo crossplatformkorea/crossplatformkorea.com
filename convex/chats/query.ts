@@ -67,7 +67,10 @@ export const getMessages = query({
 
     // Verify conversation belongs to user
     const conversation = await ctx.db.get(args.conversationId);
-    if (!conversation || conversation.userId !== userId) {
+    // An open page still asks for the conversation it has just deleted, in this
+    // tab or another; throwing would replace the page with an error.
+    if (!conversation) return [];
+    if (conversation.userId !== userId) {
       throw new Error('Conversation not found or access denied');
     }
 

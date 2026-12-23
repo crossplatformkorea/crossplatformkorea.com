@@ -170,3 +170,22 @@ describe('readChatDeltas', () => {
     }
   });
 });
+
+test('a member keeps a bounded number of push subscriptions, the newest ones', async () => {
+  const t = createBackend();
+  const { userId, as } = await addMember(t, 'Ada');
+  for (let i = 0; i < 25; i++) {
+    await as.mutation(api.notifications.mutation.subscribeToPush, {
+      endpoint: `https://push.example.com/${i}`,
+      ...subscription,
+    });
+  }
+  const rows = await t.run((ctx) =>
+    ctx.db
+      .query('pushSubscriptions')
+      .withIndex('by_userId', (q) => q.eq('userId', userId))
+      .collect(),
+  );
+  expect(rows).toHaveLength(20);
+  expect(rows.some((row) => row.endpoint.endsWith('/24'))).toBe(true);
+});

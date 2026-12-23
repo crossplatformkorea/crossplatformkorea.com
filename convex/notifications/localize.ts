@@ -66,7 +66,7 @@ export async function localizeNotification(
     return post?.title;
   };
 
-  const type = notification.type as NotificationType;
+  const type = notification.type;
 
   switch (REQUIRED_PARAM[type]) {
     case 'postTitle':

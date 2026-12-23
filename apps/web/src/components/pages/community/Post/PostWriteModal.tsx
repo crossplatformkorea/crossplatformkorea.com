@@ -34,6 +34,7 @@ import {
   seoulLocalToUtcIso,
   utcIsoToSeoulLocal,
 } from '@convex/posts/visibility';
+import { extractImageUrls } from '@convex/utils/postImages';
 
 interface PostWriteProps {
   isOpen: boolean;
@@ -49,32 +50,6 @@ interface PostWriteProps {
   defaultYoutubeUrl?: string;
   defaultPublishAt?: string;
   defaultStatus?: string;
-}
-
-// 컨텐츠에서 이미지 URL 추출하는 헬퍼 함수
-function extractImageUrlsFromContent(content: string): string[] {
-  const urls: string[] = [];
-
-  // HTML <img> 태그에서 추출
-  const htmlImgRegex = /<img[^>]+src="([^"]+)"[^>]*>/g;
-  let match;
-
-  while ((match = htmlImgRegex.exec(content)) !== null) {
-    if (match[1]) {
-      urls.push(match[1]);
-    }
-  }
-
-  // 마크다운 이미지 문법 ![alt](url)에서 추출
-  const markdownImgRegex = /!\[[^\]]*\]\(([^)]+)\)/g;
-
-  while ((match = markdownImgRegex.exec(content)) !== null) {
-    if (match[1]) {
-      urls.push(match[1]);
-    }
-  }
-
-  return urls;
 }
 
 export default function PostWriteModal({
@@ -116,7 +91,7 @@ export default function PostWriteModal({
   const thumbnailMenuRef = useRef<HTMLDivElement>(null);
 
   // 컨텐츠에서 이미지 URL 목록 추출
-  const contentImages = extractImageUrlsFromContent(content);
+  const contentImages = extractImageUrls(content);
 
   // 현재 선택된 썸네일 또는 기본 첫 번째 이미지
   const currentThumbnail =
@@ -130,8 +105,10 @@ export default function PostWriteModal({
   const [error, setError] = useState<string | null>(null);
 
   // State for image upload
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<{ [key: string]: number }>({});
+  const [pendingUploads, setPendingUploads] = useState(0);
+  const isUploading = pendingUploads > 0;
+  // Counts closes, so an upload that finishes late cannot reach the next draft.
+  const sessionRef = useRef(0);
 
   // Animation states
   const [isClosing, setIsClosing] = useState(false);
@@ -163,6 +140,8 @@ export default function PostWriteModal({
       return;
     }
 
+    const opener = document.activeElement;
+
     // Restore the previous value even when the modal unmounts while open (e.g. browser Back).
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -191,6 +170,7 @@ export default function PostWriteModal({
     return () => {
       clearTimeout(focusTimer);
       document.body.style.overflow = previousOverflow;
+      if (opener instanceof HTMLElement) opener.focus();
     };
   }, [isOpen]);
 
@@ -201,9 +181,14 @@ export default function PostWriteModal({
     }
   }, [isFullscreen, previousFullscreen]);
 
-  // Set initial values if editing an existing post
+  // Set initial values if editing an existing post, once per opening: the post is
+  // a live query, and a like or comment must not replace what is being written.
+  const loadedPostRef = useRef<Id<'posts'> | undefined>(undefined);
   useEffect(() => {
-    if (isOpen && isEditMode) {
+    if (!isOpen) {
+      loadedPostRef.current = undefined;
+    } else if (isEditMode && loadedPostRef.current !== postId) {
+      loadedPostRef.current = postId;
       setTitle(defaultTitle);
       setContent(defaultContent);
       setTags(defaultTags || []);
@@ -218,6 +203,7 @@ export default function PostWriteModal({
   }, [
     isOpen,
     isEditMode,
+    postId,
     defaultTitle,
     defaultContent,
     defaultTags,
@@ -275,6 +261,7 @@ export default function PostWriteModal({
     }
 
     // 폼 데이터 초기화
+    sessionRef.current += 1;
     resetFormData();
 
     setIsClosing(true);
@@ -296,13 +283,13 @@ export default function PostWriteModal({
       saveAsDraft !== (defaultStatus === 'draft')
     : Boolean(
         title.trim() ||
-          content.trim() ||
-          tags.length > 0 ||
-          selectedThumbnail ||
-          youtubeUrl.trim() ||
-          publishAtLocal ||
-          saveAsDraft ||
-          category !== (defaultCategory || DEFAULT_CATEGORY),
+        content.trim() ||
+        tags.length > 0 ||
+        selectedThumbnail ||
+        youtubeUrl.trim() ||
+        publishAtLocal ||
+        saveAsDraft ||
+        category !== (defaultCategory || DEFAULT_CATEGORY),
       );
 
   // Every user-initiated close (Escape, X, Cancel) goes through here so a draft is never lost silently.
@@ -333,6 +320,26 @@ export default function PostWriteModal({
     document.addEventListener('keydown', handleEscapeKey);
     return () => document.removeEventListener('keydown', handleEscapeKey);
   }, [isOpen, requestClose, showThumbnailMenu]);
+
+  // Tab cycles inside the dialog; the page behind it is covered.
+  const keepFocusInside = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Tab') return;
+    const controls = Array.from(
+      e.currentTarget.querySelectorAll<HTMLElement>(
+        'a[href], button:not(:disabled), input:not(:disabled), select, textarea',
+      ),
+    ).filter((control) => control.getClientRects().length > 0);
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || active === e.currentTarget)) {
+      e.preventDefault();
+      last?.focus();
+    } else if (!e.shiftKey && active === last) {
+      e.preventDefault();
+      first?.focus();
+    }
+  };
 
   // Handle adding tags
   const handleAddTag = () => {
@@ -461,10 +468,10 @@ export default function PostWriteModal({
 
   // Set initial category if provided
   useEffect(() => {
-    if (defaultCategory) {
+    if (defaultCategory && !isEditMode) {
       setCategory(defaultCategory);
     }
-  }, [defaultCategory]);
+  }, [defaultCategory, isEditMode]);
 
   // Close thumbnail menu when clicking outside
   useEffect(() => {
@@ -486,6 +493,8 @@ export default function PostWriteModal({
   // 수정된 handleSubmit 함수 - 수정 모드에 따라 다르게 동작
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // An image still uploading is not in the content yet and would be lost.
+    if (isUploading) return;
 
     if (!isAuthenticated) {
       requireAuth();
@@ -588,9 +597,8 @@ export default function PostWriteModal({
       return null;
     }
 
-    const uniqueId = Date.now().toString();
-    setIsUploading(true);
-    setUploadProgress((prev) => ({ ...prev, [uniqueId]: 0 }));
+    const session = sessionRef.current;
+    setPendingUploads((count) => count + 1);
 
     try {
       // Step 1: Generate a URL for uploading
@@ -626,30 +634,32 @@ export default function PostWriteModal({
         contentType: file.type,
       });
 
+      if (sessionRef.current !== session) {
+        await deleteFile({ storageId: storageId as Id<'_storage'> });
+        return null;
+      }
+
       // Track the uploaded file for potential cleanup
       setUploadedStorageIds((prev) => [...prev, storageId as Id<'_storage'>]);
-
-      // Clean up progress tracking
-      setUploadProgress((prev) => {
-        const updated = { ...prev };
-        delete updated[uniqueId];
-        return updated;
-      });
-
-      if (Object.keys(uploadProgress).length === 0) {
-        setIsUploading(false);
-      }
 
       // Return HTML img tag instead of markdown image syntax
       return `<img src="${saveResult.url}" alt="${file.name.replace(/["<>&]/g, ' ')}" width="300" />`;
     } catch (err) {
       devConsole.error('Error uploading file:', err);
-      setError(t('errors.imageUploadFailed'));
-
-      if (Object.keys(uploadProgress).length === 0) {
-        setIsUploading(false);
-      }
+      if (sessionRef.current === session) setError(t('errors.imageUploadFailed'));
       return null;
+    } finally {
+      setPendingUploads((count) => count - 1);
+    }
+  };
+
+  // Upload images one by one, putting each into the content as it arrives.
+  const uploadAndInsert = async (files: File[]) => {
+    const session = sessionRef.current;
+    for (const file of files) {
+      if (sessionRef.current !== session) return;
+      const imageHtml = await uploadFile(file);
+      if (imageHtml) insertTextAtCursor(imageHtml + '\n');
     }
   };
 
@@ -666,10 +676,7 @@ export default function PostWriteModal({
         const file = items[i].getAsFile();
         if (!file) continue;
 
-        const markdownUrl = await uploadFile(file);
-        if (!markdownUrl) continue;
-
-        insertTextAtCursor(markdownUrl);
+        await uploadAndInsert([file]);
         return;
       }
     }
@@ -702,23 +709,23 @@ export default function PostWriteModal({
       return;
     }
 
-    // Upload each image and insert markdown
-    for (const file of files) {
-      const markdownUrl = await uploadFile(file);
-      if (markdownUrl) {
-        insertTextAtCursor(markdownUrl + '\n');
-      }
-    }
-  }; // Helper function to insert text at cursor position
+    await uploadAndInsert(files);
+  };
+
+  // Insert text at the cursor position. Uploads call this seconds after they
+  // started, so build on the latest content rather than on this render's.
   const insertTextAtCursor = (text: string) => {
     // Choose the appropriate ref based on screen size
     const targetRef = window.innerWidth >= 768 ? contentRefDesktop : contentRef;
-    if (!targetRef.current) return;
+    if (!targetRef.current) {
+      // The mobile preview has no textarea; keep the image at the end.
+      setContent((prev) => (prev && !prev.endsWith('\n') ? `${prev}\n${text}` : prev + text));
+      return;
+    }
 
     const start = targetRef.current.selectionStart;
     const end = targetRef.current.selectionEnd;
-    const newContent = content.substring(0, start) + text + content.substring(end);
-    setContent(newContent);
+    setContent((prev) => prev.substring(0, start) + text + prev.substring(end));
 
     // Restore cursor position after the inserted text
     setTimeout(() => {
@@ -783,8 +790,10 @@ export default function PostWriteModal({
           isClosing && 'translate-y-full',
         )}
         aria-modal="true"
+        aria-labelledby="post-write-heading"
         role="dialog"
         tabIndex={-1}
+        onKeyDown={keepFocusInside}
       >
         {/* Modal header */}
         <div
@@ -798,7 +807,7 @@ export default function PostWriteModal({
           )}
         >
           <div className="flex items-center gap-3">
-            <h2 className="text-xl font-bold">
+            <h2 id="post-write-heading" className="text-xl font-bold">
               {isEditMode ? t('postWrite.editPost') : t('postWrite.writeNewPost')}
             </h2>
 
@@ -853,6 +862,7 @@ export default function PostWriteModal({
                           <button
                             key={index}
                             type="button"
+                            aria-pressed={isSelected}
                             onClick={() => {
                               setSelectedThumbnail(imageUrl);
                               setShowThumbnailMenu(false);
@@ -1232,18 +1242,9 @@ export default function PostWriteModal({
                     multiple
                     className="hidden"
                     onChange={(e) => {
-                      void (async () => {
-                        const files = e.target.files;
-                        if (!files) return;
-
-                        for (const file of Array.from(files)) {
-                          const imageHtml = await uploadFile(file);
-                          if (imageHtml) {
-                            insertTextAtCursor(imageHtml + '\n');
-                          }
-                        }
-                        e.target.value = ''; // Reset input
-                      })();
+                      // Copied first: resetting the input empties its live file list.
+                      void uploadAndInsert(Array.from(e.target.files ?? []));
+                      e.target.value = '';
                     }}
                   />
                 </div>
@@ -1262,6 +1263,7 @@ export default function PostWriteModal({
                     onPaste={(e) => void handlePaste(e)}
                     onDragOver={handleDragOver}
                     onDrop={(e) => void handleDrop(e)}
+                    aria-label={t('postWrite.contentLabel')}
                     placeholder={t('postWrite.contentPlaceholder')}
                     className={cn(
                       // Layout & Sizing
@@ -1421,18 +1423,9 @@ export default function PostWriteModal({
                   multiple
                   className="hidden"
                   onChange={(e) => {
-                    void (async () => {
-                      const files = e.target.files;
-                      if (!files) return;
-
-                      for (const file of Array.from(files)) {
-                        const imageHtml = await uploadFile(file);
-                        if (imageHtml) {
-                          insertTextAtCursor(imageHtml + '\n');
-                        }
-                      }
-                      e.target.value = ''; // Reset input
-                    })();
+                    // Copied first: resetting the input empties its live file list.
+                    void uploadAndInsert(Array.from(e.target.files ?? []));
+                    e.target.value = '';
                   }}
                 />
               </div>
@@ -1451,6 +1444,7 @@ export default function PostWriteModal({
                   onPaste={(e) => void handlePaste(e)}
                   onDragOver={handleDragOver}
                   onDrop={(e) => void handleDrop(e)}
+                  aria-label={t('postWrite.contentLabel')}
                   placeholder={t('postWrite.contentPlaceholder')}
                   className={cn(
                     // Layout & Sizing
@@ -1600,6 +1594,7 @@ export default function PostWriteModal({
                     variant="ghost"
                     size="sm"
                     onClick={() => handleRemoveTag(tag)}
+                    aria-label={`${t('common.remove')} ${tag}`}
                     className={cn(
                       // Layout & Sizing
                       'p-0 h-auto w-auto ml-1',
@@ -1624,6 +1619,7 @@ export default function PostWriteModal({
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={handleTagKeyDown}
+                aria-label={t('postWrite.addTag')}
                 placeholder={t('postWrite.addTag')}
                 className={cn(
                   // Layout & Sizing - explicitly set height
@@ -1688,7 +1684,7 @@ export default function PostWriteModal({
               </Button>
               <Button
                 onClick={(e) => void handleSubmit(e)}
-                disabled={isSubmitting || !title.trim() || !content.trim()}
+                disabled={isSubmitting || isUploading || !title.trim() || !content.trim()}
                 className="min-w-[100px]"
               >
                 {isSubmitting ? (
