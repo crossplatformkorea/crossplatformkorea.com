@@ -11,7 +11,7 @@ const vendorGroups = Object.entries({
   'react-vendor': ['react', 'react-dom', 'react-router', 'react-router-dom', 'scheduler'],
   'convex-vendor': ['convex', '@convex-dev/auth'],
   'ui-vendor': [
-    '@radix-ui/[^/]+',
+    '@radix-ui',
     'clsx',
     'tailwind-merge',
     'framer-motion',
@@ -24,7 +24,8 @@ const vendorGroups = Object.entries({
   'utils-vendor': ['zustand', 'sonner'],
 }).map(([name, packages]) => ({
   name,
-  test: new RegExp(`/node_modules/(?:${packages.join('|')})/`),
+  // Windows separates paths with a backslash.
+  test: new RegExp(`/node_modules/(?:${packages.join('|')})/`.replaceAll('/', '[\\\\/]')),
 }));
 
 // https://vite.dev/config/
