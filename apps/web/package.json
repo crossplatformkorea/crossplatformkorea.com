@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@convex-dev/auth": "0.0.100",
-    "@convex-dev/persistent-text-streaming": "0.3.3",
+    "@convex-dev/persistent-text-streaming": "0.3.5",
     "@icons-pack/react-simple-icons": "12.8.0",
     "@radix-ui/react-dialog": "1.1.11",
     "@types/react-mentions": "4.4.1",

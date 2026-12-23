@@ -24,7 +24,7 @@
   "dependencies": {
     "@auth/core": "0.41.3",
     "@convex-dev/auth": "0.0.100",
-    "@convex-dev/persistent-text-streaming": "0.3.3",
+    "@convex-dev/persistent-text-streaming": "0.3.5",
     "convex": "1.48.0",
     "oslo": "1.2.1",
     "resend": "4.4.0",
