@@ -14,12 +14,14 @@ import { api } from '@convex/_generated/api';
 import { useAuthStore } from '@/stores/authStore';
 import { useMetaTags } from '@/hooks/useMetaTags';
 import { createSignInHref } from '@/lib/authRedirect';
+import { createUserProfileLink } from '@/lib/utils';
 import SummaryPostItem from './SummaryPostItem';
 import UserStats from './UserStats';
 import PlatformVisual from './PlatformVisual';
 import HomeHeadline from './HomeHeadline';
 import { motion, useReducedMotion } from 'framer-motion';
 import { interactionSpring } from '@/lib/motion';
+import logo from '@/assets/logo.png';
 
 const MotionLink = motion.create(Link);
 
@@ -40,16 +42,15 @@ export default function SummaryPage() {
   const userIdentity = useQuery(api.users.query.currentUser);
 
   useMetaTags({
-    title: '크로스플랫폼 코리아 — 한국 크로스플랫폼 개발자 커뮤니티',
-    description:
-      'React Native, Flutter, Kotlin Multiplatform, Tauri, Electron 등 크로스플랫폼 개발 소식 · Q&A · 쇼케이스를 공유하는 한국어 개발자 커뮤니티.',
+    title: t('meta.homeTitle'),
+    description: t('meta.homeDescription'),
     canonical: '/',
     ogUrl: '/',
     ogType: 'website',
   });
 
   const userProfileUrl = userIdentity?.profile?.displayName
-    ? `/@${userIdentity.profile.displayName}`
+    ? createUserProfileLink(userIdentity.profile.displayName)
     : '/profile';
   const destinations = [
     { key: 'discuss', to: '/posts', icon: MessageSquare },
@@ -243,7 +244,7 @@ export default function SummaryPage() {
 
       <footer className="flex flex-col gap-4 border-t border-border/80 py-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <img src="/assets/logo.png" alt="" width={24} height={24} className="h-6 w-6" />
+          <img src={logo} alt="" width={24} height={24} className="h-6 w-6" />
           <span className="text-xs font-medium">Cross-Platform Korea</span>
           <span className="hidden text-xs text-muted-foreground lg:inline">
             {t('summary.footerNote')}

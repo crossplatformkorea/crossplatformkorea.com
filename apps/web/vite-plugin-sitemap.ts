@@ -67,7 +67,8 @@ export function sitemapPlugin(options: SitemapOptions): Plugin {
             for (const post of posts) {
               const pathSegment = post.slug || post._id;
               dynamicEntries.push({
-                loc: `/post/${pathSegment}`,
+                // Slugs keep Korean letters; the sitemap protocol wants them encoded.
+                loc: `/post/${encodeURIComponent(pathSegment)}`,
                 lastmod: new Date(post.updatedAt || post._creationTime).toISOString(),
                 changefreq: 'weekly',
                 priority: '0.7',

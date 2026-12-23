@@ -1,8 +1,8 @@
 import { ConvexError, v } from 'convex/values';
 import { getAuthUserId } from '@convex-dev/auth/server';
-import { mutation, internalMutation } from '../_generated/server';
-import { Id } from '../_generated/dataModel';
-import { DEFAULT_CATEGORY, ErrorCode } from '../constants';
+import { mutation, internalMutation, type MutationCtx } from '../_generated/server';
+import { Doc, Id } from '../_generated/dataModel';
+import { CATEGORIES, DEFAULT_CATEGORY, ErrorCode } from '../constants';
 import { internal } from '../_generated/api';
 import { extractMentions, resolveMentions } from '../utils/mentions';
 import { generateSlug } from '../utils/slug';
@@ -14,12 +14,86 @@ import {
   resolvePostStatus,
 } from './visibility';
 import { scheduleAnnouncement } from './announce';
+import { canSeePost } from './query';
 
 const postStatusValidator = v.union(
   v.literal('draft'),
   v.literal('scheduled'),
   v.literal('published'),
 );
+
+const MAX_TITLE_LENGTH = 200;
+// Convex refuses documents over 1 MiB. Korean is 3 bytes per character, so this
+// fails with a message the author can act on well before that.
+const MAX_CONTENT_LENGTH = 200_000;
+
+function validatedTitle(input: string): string {
+  const title = input.trim();
+  if (!title) throw new ConvexError(ErrorCode.POST_TITLE_REQUIRED);
+  if (title.length > MAX_TITLE_LENGTH) throw new ConvexError(ErrorCode.POST_TITLE_TOO_LONG);
+  return title;
+}
+
+function validatedContent(content: string): string {
+  if (!content.trim()) throw new ConvexError(ErrorCode.POST_CONTENT_REQUIRED);
+  if (content.length > MAX_CONTENT_LENGTH) throw new ConvexError(ErrorCode.POST_CONTENT_TOO_LONG);
+  return content;
+}
+
+/** A post in an unknown category is reachable from "All" but from no category page. */
+function assertKnownCategory(category: string): void {
+  if (!CATEGORIES.some((known) => known.key === category)) {
+    throw new ConvexError(ErrorCode.POST_CATEGORY_INVALID);
+  }
+}
+
+const withoutQuery = (url: string) => url.split('?')[0];
+
+/** Upload URLs a post still shows, compared without their query string. */
+function usedImageUrls(content: string, thumbnail: string | undefined): Set<string> {
+  const urls = extractImageUrlsFromContent(content);
+  if (thumbnail) urls.push(thumbnail);
+  return new Set(urls.map(withoutQuery));
+}
+
+function isFileUsed(file: Doc<'files'>, usedUrls: Set<string>): boolean {
+  return file.url !== undefined && usedUrls.has(withoutQuery(file.url));
+}
+
+/** Delete an upload and its record, but let the rest of the mutation finish if storage refuses. */
+async function deleteUpload(ctx: MutationCtx, file: Doc<'files'>): Promise<void> {
+  try {
+    await ctx.storage.delete(file.storageId);
+    await ctx.db.delete(file._id);
+  } catch (error) {
+    console.error(`Error deleting file ${file._id}:`, error);
+  }
+}
+
+/** Link the author's new uploads to the post and drop the ones it does not use. */
+async function attachUploads(
+  ctx: MutationCtx,
+  args: {
+    userId: Id<'users'>;
+    postId: Id<'posts'>;
+    storageIds: Id<'_storage'>[];
+    usedUrls: Set<string>;
+  },
+): Promise<void> {
+  for (const storageId of args.storageIds) {
+    const file = await ctx.db
+      .query('files')
+      .withIndex('by_storage_id', (q) => q.eq('storageId', storageId))
+      .first();
+    if (!file || file.userId !== args.userId) continue;
+
+    if (!isFileUsed(file, args.usedUrls)) {
+      await deleteUpload(ctx, file);
+    } else if (file.postId !== args.postId) {
+      await ctx.db.patch(file._id, { postId: args.postId });
+    }
+  }
+}
 
 // Create a new post with improved file handling
 export const createPost = mutation({
@@ -43,31 +117,33 @@ export const createPost = mutation({
       throw new ConvexError(ErrorCode.AUTH_REQUIRED);
     }
 
-    const now = new Date().toISOString();
-
-    // Ensure a valid category is used
+    const title = validatedTitle(args.title);
+    const content = validatedContent(args.content);
     const category = args.category || DEFAULT_CATEGORY;
+    assertKnownCategory(category);
+
+    const now = new Date().toISOString();
     const youtubeUrl = args.youtubeUrl?.trim() || undefined;
     const publishAt = readPublishAt(args.publishAt);
     const status = resolvePostStatus({ status: args.status, publishAt });
 
     // 멘션 추출 및 해결
-    const mentionedDisplayNames = extractMentions(args.content);
+    const mentionedDisplayNames = extractMentions(content);
     const mentionedUserIds = await resolveMentions(ctx, mentionedDisplayNames);
 
     // 썸네일 결정: 사용자가 선택한 것 또는 자동 추출 (유튜브 > 첫 번째 이미지)
     const thumbnail =
       args.thumbnail ||
-      extractThumbnailFromContent(args.content) ||
+      extractThumbnailFromContent(content) ||
       extractThumbnailFromContent(youtubeUrl ?? '');
 
-    const slug = generateSlug(args.title);
+    const slug = generateSlug(title);
 
     // Create the post
     const postId = await ctx.db.insert('posts', {
       category, // Use validated category
-      title: args.title,
-      content: args.content,
+      title,
+      content,
       tags: args.tags,
       updatedAt: now,
       startDate: args.startDate,
@@ -82,53 +158,12 @@ export const createPost = mutation({
       publishedAt: publishedAtFor(status, publishAt, Date.now()),
     });
 
-    console.log('args.storageIds', args.storageIds);
-
-    // Handle uploaded files if they exist
-    if (args.storageIds && args.storageIds.length > 0) {
-      // 컨텐츠에서 사용중인 이미지 URL 찾기
-      const usedUrls = extractImageUrlsFromContent(args.content);
-      console.log('Used URLs in content:', usedUrls);
-
-      for (const storageId of args.storageIds) {
-        try {
-          // 파일 레코드 찾기
-          const file = await ctx.db
-            .query('files')
-            .withIndex('by_storage_id', (q) => q.eq('storageId', storageId))
-            .unique();
-
-          if (file && file.userId === userId) {
-            // URL 비교 로직 수정: file.url이 usedUrls 배열에 있는지 확인
-            const isUrlUsed =
-              file.url &&
-              usedUrls.some((url) => {
-                // URL에서 쿼리 파라미터 제거하고 비교
-                const cleanFileUrl = file.url?.split('?')[0];
-                const cleanContentUrl = url.split('?')[0];
-                return cleanContentUrl === cleanFileUrl;
-              });
-
-            if (isUrlUsed) {
-              // 컨텐츠에 파일이 사용되고 있으면 postId 연결
-              await ctx.db.patch(file._id, { postId });
-              console.log(`File ${file._id} connected to post ${postId}`);
-            } else {
-              // 컨텐츠에 파일이 사용되지 않으면 삭제
-              try {
-                await ctx.storage.delete(storageId);
-                await ctx.db.delete(file._id);
-                console.log(`Unused file ${file._id} deleted`);
-              } catch (err) {
-                console.error(`Error deleting unused file ${file._id}:`, err);
-              }
-            }
-          }
-        } catch (err) {
-          console.error(`Error processing file ${storageId}:`, err);
-        }
-      }
-    }
+    await attachUploads(ctx, {
+      userId,
+      postId,
+      storageIds: args.storageIds ?? [],
+      usedUrls: usedImageUrls(content, thumbnail),
+    });
 
     // Slack/Discord 공지와 멘션 알림 — 유예 시간 뒤, 그때도 공개 상태일 때만 (announce.ts)
     if (status === 'published') {
@@ -424,8 +459,16 @@ export const updatePost = mutation({
       updatedAt: new Date().toISOString(),
     };
 
-    if (args.category !== undefined) updateData.category = args.category;
-    if (args.title !== undefined) updateData.title = args.title;
+    if (args.category !== undefined) {
+      // A category retired after the post was written must not block editing it.
+      if (args.category !== post.category) assertKnownCategory(args.category);
+      updateData.category = args.category;
+    }
+    // Text that is already stored may be longer than today's limit and must not
+    // block editing the rest.
+    if (args.title !== undefined) {
+      updateData.title = args.title === post.title ? post.title : validatedTitle(args.title);
+    }
 
     // Backfill slug for legacy posts that were created before the slug field
     // existed. Never overwrite an existing slug — URL stability matters more
@@ -438,15 +481,18 @@ export const updatePost = mutation({
     let shouldClearThumbnail = false;
 
     if (args.content !== undefined) {
-      updateData.content = args.content;
+      updateData.content =
+        args.content === post.content ? post.content : validatedContent(args.content);
 
       // 멘션 업데이트
       const mentionedDisplayNames = extractMentions(args.content);
       const mentionedUserIds = await resolveMentions(ctx, mentionedDisplayNames);
       updateData.mentions = mentionedUserIds.length > 0 ? mentionedUserIds : undefined;
 
-      // 썸네일 자동 추출
-      const extractedThumbnail = extractThumbnailFromContent(args.content);
+      // 썸네일 자동 추출 (본문에 없으면 createPost처럼 연결된 유튜브 영상 사용)
+      const extractedThumbnail =
+        extractThumbnailFromContent(args.content) ??
+        extractThumbnailFromContent(args.youtubeUrl ?? post.youtubeUrl ?? '');
       if (extractedThumbnail) {
         updateData.thumbnail = extractedThumbnail;
       } else {
@@ -488,7 +534,9 @@ export const updatePost = mutation({
       shouldClearThumbnail = false; // 명시적으로 전달된 경우 삭제하지 않음
     }
 
-    // Update the post first
+    // 빈 문자열은 "썸네일 없음"을 뜻한다
+    if (shouldClearThumbnail) updateData.thumbnail = '';
+
     await ctx.db.patch(args.postId, updateData);
 
     const nextStatus =
@@ -498,93 +546,24 @@ export const updatePost = mutation({
       await scheduleAnnouncement(ctx, args.postId);
     }
 
-    // 썸네일 삭제가 필요한 경우 빈 문자열로 설정 (undefined는 JSON 직렬화에서 제거됨)
-    console.log('shouldClearThumbnail:', shouldClearThumbnail, 'post.thumbnail:', post.thumbnail);
-    if (shouldClearThumbnail) {
-      console.log('Clearing thumbnail for post:', args.postId);
-      await ctx.db.patch(args.postId, { thumbnail: '' });
-    }
-
     // Handle file synchronization when content is updated
     if (args.content !== undefined) {
-      console.log('Updating post files for post:', args.postId);
+      const usedUrls = usedImageUrls(args.content, updateData.thumbnail ?? post.thumbnail);
 
-      // Get all files currently associated with this post
       const currentFiles = await ctx.db
         .query('files')
-        .filter((q) => q.eq(q.field('postId'), args.postId))
+        .withIndex('by_post', (q) => q.eq('postId', args.postId))
         .collect();
-
-      // Extract URLs from the updated content
-      const usedUrls = extractImageUrlsFromContent(args.content);
-      console.log('Used URLs in updated content:', usedUrls);
-
-      // Check existing files and remove unused ones
       for (const file of currentFiles) {
-        const isUrlUsed =
-          file.url &&
-          usedUrls.some((url) => {
-            const cleanFileUrl = file.url?.split('?')[0];
-            const cleanContentUrl = url.split('?')[0];
-            return cleanContentUrl === cleanFileUrl;
-          });
-
-        if (!isUrlUsed) {
-          // File is no longer used in content, delete it
-          try {
-            if (file.storageId) {
-              await ctx.storage.delete(file.storageId);
-            }
-            await ctx.db.delete(file._id);
-            console.log(`Removed unused file ${file._id} from post ${args.postId}`);
-          } catch (err) {
-            console.error(`Error deleting unused file ${file._id}:`, err);
-          }
-        }
+        if (!isFileUsed(file, usedUrls)) await deleteUpload(ctx, file);
       }
 
-      // Handle newly uploaded files if they exist
-      if (args.storageIds && args.storageIds.length > 0) {
-        for (const storageId of args.storageIds) {
-          try {
-            // Find file record
-            const file = await ctx.db
-              .query('files')
-              .withIndex('by_storage_id', (q) => q.eq('storageId', storageId))
-              .unique();
-
-            if (file && file.userId === userId) {
-              // Check if this file is used in the content
-              const isUrlUsed =
-                file.url &&
-                usedUrls.some((url) => {
-                  const cleanFileUrl = file.url?.split('?')[0];
-                  const cleanContentUrl = url.split('?')[0];
-                  return cleanContentUrl === cleanFileUrl;
-                });
-
-              if (isUrlUsed) {
-                // Connect file to post if not already connected
-                if (file.postId !== args.postId) {
-                  await ctx.db.patch(file._id, { postId: args.postId });
-                  console.log(`File ${file._id} connected to post ${args.postId}`);
-                }
-              } else {
-                // File not used in content, delete it
-                try {
-                  await ctx.storage.delete(storageId);
-                  await ctx.db.delete(file._id);
-                  console.log(`Unused new file ${file._id} deleted`);
-                } catch (err) {
-                  console.error(`Error deleting unused new file ${file._id}:`, err);
-                }
-              }
-            }
-          } catch (err) {
-            console.error(`Error processing file ${storageId}:`, err);
-          }
-        }
-      }
+      await attachUploads(ctx, {
+        userId,
+        postId: args.postId,
+        storageIds: args.storageIds ?? [],
+        usedUrls,
+      });
     }
 
     return true;
@@ -615,54 +594,21 @@ export const deletePost = mutation({
       throw new Error('Permission denied');
     }
 
-    // Delete all files associated with this post
-    console.log('Deleting files associated with post:', args.postId);
     const associatedFiles = await ctx.db
       .query('files')
-      .filter((q) => q.eq(q.field('postId'), args.postId))
+      .withIndex('by_post', (q) => q.eq('postId', args.postId))
       .collect();
-
-    console.log(`Found ${associatedFiles.length} files to delete`);
-
     for (const file of associatedFiles) {
-      try {
-        // Delete from storage if storageId exists
-        if (file.storageId) {
-          await ctx.storage.delete(file.storageId);
-          console.log(`Deleted file from storage: ${file.storageId}`);
-        }
-
-        // Delete file record from database
-        await ctx.db.delete(file._id);
-        console.log(`Deleted file record: ${file._id}`);
-      } catch (err) {
-        console.error(`Error deleting file ${file._id}:`, err);
-        // Continue with other files even if one fails
-      }
+      await deleteUpload(ctx, file);
     }
 
-    // Delete all comments associated with this post
+    // Comment notifications carry the post id too, so the call below removes them.
     const associatedComments = await ctx.db
       .query('comments')
       .withIndex('by_post', (q) => q.eq('postId', args.postId))
       .collect();
-
-    console.log(`Found ${associatedComments.length} comments to delete`);
-
     for (const comment of associatedComments) {
-      try {
-        // 각 댓글과 관련된 알림 삭제
-        await ctx.runMutation(internal.notifications.mutation.deleteNotificationsByEntity, {
-          entityType: 'commentId',
-          entityId: comment._id,
-        });
-
-        await ctx.db.delete(comment._id);
-        console.log(`Deleted comment: ${comment._id}`);
-      } catch (err) {
-        console.error(`Error deleting comment ${comment._id}:`, err);
-        // Continue with other comments even if one fails
-      }
+      await ctx.db.delete(comment._id);
     }
 
     // 게시글과 관련된 모든 알림 삭제 - 공통 함수 사용
@@ -673,7 +619,6 @@ export const deletePost = mutation({
 
     // Finally, delete the post itself
     await ctx.db.delete(args.postId);
-    console.log(`Deleted post: ${args.postId}`);
 
     return true;
   },
@@ -764,6 +709,9 @@ export const toggleLike = mutation({
     if (!post) {
       throw new Error('Post not found');
     }
+    if (!(await canSeePost(ctx, post))) {
+      throw new Error('Post not found');
+    }
 
     // Check if user has already liked the post
     const likedBy = post.likedBy || [];
@@ -792,7 +740,7 @@ export const toggleLike = mutation({
         const likerProfile = await ctx.db
           .query('userProfiles')
           .withIndex('by_user', (q) => q.eq('userId', userId))
-          .unique();
+          .first();
 
         const likerName = likerProfile?.displayName || 'Someone';
 
@@ -800,7 +748,7 @@ export const toggleLike = mutation({
         const authorProfile = await ctx.db
           .query('userProfiles')
           .withIndex('by_user', (q) => q.eq('userId', post.authorId!))
-          .unique();
+          .first();
 
         const authorLocale = authorProfile?.locale || 'en';
 
@@ -818,73 +766,6 @@ export const toggleLike = mutation({
 
       return true; // Returning true to indicate the post is now liked
     }
-  },
-});
-
-// Add comment to a post
-export const addComment = mutation({
-  args: {
-    postId: v.id('posts'),
-    content: v.string(),
-  },
-  returns: v.id('comments'),
-  handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
-    if (!userId) {
-      throw new ConvexError(ErrorCode.AUTH_REQUIRED);
-    }
-
-    // Verify post exists
-    const post = await ctx.db.get(args.postId);
-    if (!post) {
-      throw new Error('Post not found');
-    }
-
-    // Create comment
-    const commentId = await ctx.db.insert('comments', {
-      postId: args.postId,
-      authorId: userId as Id<'users'>,
-      content: args.content,
-    });
-
-    // Increment comment count on the post
-    const currentCommentCount = post.commentCount || 0;
-    await ctx.db.patch(args.postId, {
-      commentCount: currentCommentCount + 1,
-    });
-
-    // 포스트 작성자에게 댓글 알림 생성 (자신의 포스트가 아닌 경우)
-    if (post.authorId && post.authorId !== userId) {
-      // 댓글 작성자 정보 가져오기
-      const commenterProfile = await ctx.db
-        .query('userProfiles')
-        .withIndex('by_user', (q) => q.eq('userId', userId))
-        .unique();
-
-      const commenterName = commenterProfile?.displayName || 'Someone';
-
-      // 포스트 작성자의 언어 설정 가져오기
-      const authorProfile = await ctx.db
-        .query('userProfiles')
-        .withIndex('by_user', (q) => q.eq('userId', post.authorId!))
-        .unique();
-
-      const authorLocale = authorProfile?.locale || 'en';
-
-      // COMMENT_ON_POST 알림 생성
-      await ctx.runMutation(internal.notifications.mutation.createNotification, {
-        userId: post.authorId,
-        type: 'COMMENT_ON_POST',
-        postId: args.postId,
-        commentId: commentId,
-        triggeredById: userId,
-        commenterName: commenterName,
-        postTitle: post.title,
-        locale: authorLocale,
-      });
-    }
-
-    return commentId;
   },
 });
 

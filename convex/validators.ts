@@ -58,7 +58,7 @@ export function ensureHttpsPrefix(url: string): string {
 // GitHub-style username validation
 const GITHUB_USERNAME_PATTERN = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$/;
 const MIN_USERNAME_LENGTH = 1;
-const MAX_USERNAME_LENGTH = 39;
+export const MAX_USERNAME_LENGTH = 39;
 
 // Validate GitHub-style username
 export function isValidGitHubUsername(username: string): boolean {
@@ -217,3 +217,45 @@ export function normalizeUsername(input: string): string {
 
   return normalized;
 }
+
+/** Clamp a caller-supplied page size so a public query cannot be asked for everything. */
+export function clampLimit(limit: number | undefined, fallback: number, max: number): number {
+  if (limit === undefined || !Number.isFinite(limit)) return fallback;
+  return Math.min(Math.max(Math.floor(limit), 1), max);
+}
+
+/** Interface languages the site ships; anything else would fall back to English copy. */
+export const localeValidator = v.union(v.literal('ko'), v.literal('en'), v.literal('ja'));
+
+export function isSupportedLocale(locale: string | undefined): locale is 'ko' | 'en' | 'ja' {
+  return locale === 'ko' || locale === 'en' || locale === 'ja';
+}
+
+const MAX_SOCIAL_LINKS = 10;
+
+/**
+ * Profile links are rendered as anchors for every visitor, so keep only web
+ * addresses. A bare "github.com/me" gets https://; any other scheme is dropped.
+ */
+export function normalizeSocialLinks(links: string[] | undefined): string[] | undefined {
+  if (links === undefined) return undefined;
+  const normalized = links.flatMap((link) => {
+    const trimmed = link.trim();
+    if (!trimmed) return [];
+    const candidate = /^[a-z][a-z\d+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    return isWebUrl(candidate) ? [candidate] : [];
+  });
+  return [...new Set(normalized)].slice(0, MAX_SOCIAL_LINKS);
+}
+
+export function isWebUrl(value: string): boolean {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'https:' || protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+export const MAX_COMMENT_LENGTH = 5000;
+export const MAX_MENTIONS = 20;

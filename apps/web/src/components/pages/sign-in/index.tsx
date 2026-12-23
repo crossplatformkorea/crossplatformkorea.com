@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { sanitizeReturnTo } from '../../../lib/authRedirect';
 import { useAuthStore } from '@/stores/authStore';
 import SigningIn from './SigningIn';
+import { useMetaTags } from '@/hooks/useMetaTags';
 
 function LoadingState() {
   const { t } = useTranslation();
@@ -22,6 +23,7 @@ export default function SignIn() {
   const { isAuthenticated, isLoading } = useAuthStore();
   const [searchParams] = useSearchParams();
   const returnTo = sanitizeReturnTo(searchParams.get('returnTo'));
+  useMetaTags({ title: `${t('signIn.title')} | Cross-Platform Korea`, noindex: true });
 
   if (isLoading) return <LoadingState />;
   if (isAuthenticated) return <Navigate to={returnTo} replace />;

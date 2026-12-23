@@ -238,7 +238,7 @@ export const toggleLike = mutation({
         const likerProfile = await ctx.db
           .query('userProfiles')
           .withIndex('by_user', (q) => q.eq('userId', userId))
-          .unique();
+          .first();
 
         const likerName = likerProfile?.displayName || 'Someone';
 
@@ -246,7 +246,7 @@ export const toggleLike = mutation({
         const authorProfile = await ctx.db
           .query('userProfiles')
           .withIndex('by_user', (q) => q.eq('userId', showcase.userId))
-          .unique();
+          .first();
 
         const authorLocale = authorProfile?.locale || 'en';
 
@@ -329,9 +329,13 @@ export const updateImageUrl = mutation({
       throw new Error('쇼케이스 수정 권한이 없습니다');
     }
 
+    if (!args.imageUrl.trim()) {
+      throw new ConvexError(ErrorCode.SHOWCASE_IMAGE_REQUIRED);
+    }
+
     // 이미지 URL 업데이트
     await ctx.db.patch(args.showcaseId, {
-      imageUrl: args.imageUrl,
+      imageUrl: ensureHttpsPrefix(args.imageUrl.trim()),
     });
 
     return true;

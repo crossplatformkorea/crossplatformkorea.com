@@ -72,7 +72,17 @@ export enum ErrorCode {
 
   // Feature request validation
   FEATURE_TITLE_TOO_SHORT = "errors.featureRequest.titleTooShort",
+  FEATURE_TITLE_TOO_LONG = "errors.featureRequest.titleTooLong",
+  FEATURE_DESCRIPTION_TOO_LONG = "errors.featureRequest.descriptionTooLong",
   COMMENT_EMPTY = "errors.comment.empty",
+  COMMENT_TOO_LONG = "errors.comment.tooLong",
+
+  // Post validation
+  POST_TITLE_REQUIRED = "errors.titleRequired",
+  POST_TITLE_TOO_LONG = "errors.titleTooLong",
+  POST_CONTENT_REQUIRED = "errors.contentRequired",
+  POST_CONTENT_TOO_LONG = "errors.contentTooLong",
+  POST_CATEGORY_INVALID = "errors.categoryInvalid",
 
   // Chat
   API_KEY_INVALID_FORMAT = "errors.chat.apiKeyInvalidFormat",

@@ -97,10 +97,13 @@
       "linkRequired": "Add at least one link (website, App Store, or Play Store)."
     },
     "featureRequest": {
-      "titleTooShort": "The title must be at least 3 characters long."
+      "titleTooShort": "The title must be at least 3 characters long.",
+      "titleTooLong": "The title must be 120 characters or fewer.",
+      "descriptionTooLong": "The description must be 5,000 characters or fewer."
     },
     "comment": {
-      "empty": "A comment can't be empty."
+      "empty": "A comment can't be empty.",
+      "tooLong": "A comment can be up to 5,000 characters long."
     },
     "chat": {
       "apiKeyInvalidFormat": "That API key looks wrong — it should start with \"sk-\"."
@@ -115,7 +118,10 @@
     "conversationCreateFailed": "We couldn't start a new conversation. Please try again.",
     "conversationDeleteFailed": "We couldn't delete the conversation. Please try again.",
     "profileSaveFailed": "We couldn't save your profile. Please try again.",
-    "signOutFailed": "Sign-out failed. Please try again."
+    "signOutFailed": "Sign-out failed. Please try again.",
+    "titleTooLong": "The title must be 200 characters or fewer.",
+    "contentTooLong": "The post is too long. Please shorten it and try again.",
+    "categoryInvalid": "Please choose a valid category."
   },
   "profile": {
     "title": "Profile",
@@ -270,6 +276,7 @@
     "discussionKicker": "Keep the conversation going"
   },
   "notifications": {
+    "browserUnsupported": "This browser does not support push notifications",
     "title": "Notifications",
     "bellAriaLabel": "View notifications",
     "markAllAsRead": "Mark all as read",
@@ -330,6 +337,9 @@
     "selectOne": "Select “{{title}}”"
   },
   "featureRequest": {
+    "commentCount": "{{count}} comments",
+    "commentCount_one": "{{count}} comment",
+    "commentCount_other": "{{count}} comments",
     "header": {
       "eyebrow": "Community / Build together",
       "listKicker": "Ideas / Discussion",
@@ -714,6 +724,8 @@
     "reload": "Reload"
   },
   "meta": {
+    "homeTitle": "Cross-Platform Korea — Korean cross-platform developer community",
+    "homeDescription": "A Korean developer community sharing cross-platform news, Q&A and showcases: React Native, Flutter, Kotlin Multiplatform, Tauri, Electron and more.",
     "title": "Cross-Platform Korea",
     "description": "Korean Cross-Platform Developer Community",
     "keywords": "cross-platform, developer, community, React Native, Flutter, PWA, mobile development"
@@ -735,7 +747,7 @@
       "placeholder": "Enter your OpenAI API key",
       "save": "Save API Key",
       "missing": "Please configure your OpenAI API key first",
-      "sessionNotice": "⚠️ API key is stored in your database and is encrypted for security.",
+      "sessionNotice": "Your API key is stored on our server and linked to your account. We recommend a dedicated key with a spending limit.",
       "configure": "Configure"
     },
     "errors": {

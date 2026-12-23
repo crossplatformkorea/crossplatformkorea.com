@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, KeyboardEvent, FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 // import { useConvexAuth } from 'convex/react';
-import { useQuery, useMutation, useAction } from 'convex/react';
+import { useQuery, useMutation } from 'convex/react';
 import { api } from '@convex/_generated/api';
 import { useAuthActions } from '@convex-dev/auth/react';
 import { devConsole, isImeComposing } from '@/lib/utils';
@@ -29,11 +29,13 @@ import { useAuthStore } from '@/stores/authStore'; // Added
 import { Button } from '@/components/uis/Button';
 import { getLocale } from '../../../lib/i18n';
 import PageHeader from '@/components/uis/PageHeader';
+import { useMetaTags } from '@/hooks/useMetaTags';
 
 export default function ProfilePage() {
   // const { isAuthenticated, isLoading } = useConvexAuth();
   const { isAuthenticated, isLoading, requireAuth } = useAuthStore(); // Added
   const navigate = useNavigate();
+  useMetaTags({ title: `${t('common.profile')} | Cross-Platform Korea`, noindex: true });
   const { signOut } = useAuthActions();
   const [isSigningOut, setIsSigningOut] = useState(false);
 
@@ -43,8 +45,6 @@ export default function ProfilePage() {
   // State for profile image
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-  // Track original avatar storage ID for deletion if needed
-  const [originalAvatarStorageId, setOriginalAvatarStorageId] = useState<string | null>(null);
   const [isImageDeleted, setIsImageDeleted] = useState(false);
 
   // State for social links
@@ -63,12 +63,10 @@ export default function ProfilePage() {
 
   const currentUser = useQuery(api.users.query.currentUser);
 
-  // Create user profile if it doesn't exist
   const createOrUpdateUser = useMutation(api.users.mutation.createOrUpdateUser);
   // Update file upload functions
   const generateUploadUrl = useMutation(api.files.mutation.generateUploadUrl);
   const saveFileMetadata = useMutation(api.files.mutation.saveFileMetadata);
-  const deleteFile = useAction(api.files.action.deleteFileByStorageId);
   const updateProfile = useMutation(api.users.mutation.updateProfile);
 
   // State for saving profile
@@ -129,11 +127,6 @@ export default function ProfilePage() {
       setImagePreview(currentUser.avatarUrl);
     }
 
-    // Store original avatar storage ID for potential deletion
-    if (currentUser?.profile?.avatarUrl) {
-      setOriginalAvatarStorageId(currentUser.profile.avatarUrl);
-    }
-
     // Initialize social links from user profile
     if (currentUser?.profile?.socialLinks && currentUser.profile.socialLinks.length > 0) {
       setSocialLinks(currentUser.profile.socialLinks);
@@ -161,27 +154,6 @@ export default function ProfilePage() {
       });
     }
   }, [currentUser?.avatarUrl, currentUser?.profile]);
-
-  // Check if user is authenticated but doesn't have a profile
-  useEffect(() => {
-    const createProfileIfNeeded = async () => {
-      if (isAuthenticated && currentUser && !currentUser.profile && currentUser.email) {
-        try {
-          // Create a profile using the email from the authenticated user
-          await createOrUpdateUser({
-            email: currentUser.email,
-            name: currentUser.name || currentUser.email.split('@')[0],
-          });
-          // Refresh the page to load the new profile
-          window.location.reload();
-        } catch (error) {
-          devConsole.error('Failed to create user profile:', error);
-        }
-      }
-    };
-
-    void createProfileIfNeeded();
-  }, [isAuthenticated, currentUser, createOrUpdateUser]);
 
   // Handle image selection
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -400,16 +372,6 @@ export default function ProfilePage() {
       // If image was deleted, clear the avatarUrl
       if (isImageDeleted) {
         avatarUrl = undefined;
-
-        // Delete the original image from storage if it exists
-        if (originalAvatarStorageId) {
-          try {
-            await deleteFile({ storageId: originalAvatarStorageId as any });
-          } catch (error) {
-            devConsole.error('Error deleting old avatar:', error);
-            // Continue with profile update even if deletion fails
-          }
-        }
       }
       // If there's a new image selected, upload it using the new method
       else if (selectedImage) {
@@ -436,16 +398,6 @@ export default function ProfilePage() {
           if (fileResult.success) {
             // Use the URL directly instead of the storage ID
             avatarUrl = fileResult.url;
-
-            // Delete the old avatar if it exists and is different
-            if (originalAvatarStorageId) {
-              try {
-                await deleteFile({ storageId: originalAvatarStorageId as any });
-              } catch (error) {
-                devConsole.error('Error deleting old avatar:', error);
-                // Continue with profile update even if deletion fails
-              }
-            }
           } else {
             throw new Error('Failed to save file metadata');
           }
@@ -465,7 +417,6 @@ export default function ProfilePage() {
         displayName,
         description,
         avatarUrl, // Use URL directly instead of storageId
-        githubId: currentUser?.profile?.githubId,
         socialLinks: filteredSocialLinks,
         tags,
         lookingFor,
@@ -475,7 +426,6 @@ export default function ProfilePage() {
 
       // Also update basic user info
       const userData = {
-        email: currentUser?.profile?.email || '',
         name: realName,
         realName,
         displayName,
@@ -488,22 +438,8 @@ export default function ProfilePage() {
         locale: currentLocale,
       };
 
-      // Submit to server with updated response handling
-      const result = await createOrUpdateUser(userData);
-
-      // Handle possible error from the server using errorCode
-      if (result && !result.success) {
-        // Use the translation system with the errorCode
-        if (result.errorCode) {
-          // Translate the error code using the i18n utility
-          setSaveError(t(result.errorCode));
-        } else {
-          // Fallback error message
-          setSaveError(t('errors.general'));
-        }
-        setIsSaving(false);
-        return;
-      }
+      // A taken or invalid name throws and is translated in the catch below.
+      await createOrUpdateUser(userData);
 
       // Set success message (without timeout to clear it)
       setSaveSuccess(true);
@@ -523,13 +459,6 @@ export default function ProfilePage() {
       // Reset selected image state after successful save
       setSelectedImage(null);
       setIsImageDeleted(false);
-
-      // Update the original avatar storage ID for future reference
-      if (avatarUrl) {
-        setOriginalAvatarStorageId(avatarUrl);
-      } else {
-        setOriginalAvatarStorageId(null);
-      }
 
       // Remove the page refresh - Convex will automatically update the UI with new data
       // window.location.reload(); - REMOVED THIS LINE

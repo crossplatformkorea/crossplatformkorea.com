@@ -1,11 +1,13 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { query } from '../_generated/server';
-import { v } from 'convex/values';
-import { Id } from '../_generated/dataModel';
+import { type Infer, v } from 'convex/values';
+import { Doc, Id } from '../_generated/dataModel';
 import { isPublicPost } from '../posts/visibility';
 
 /** 멘션 자동완성이 한 번에 훑는 프로필 수 상한. */
 const MENTION_SCAN_LIMIT = 500;
+/** 한 번에 조회할 수 있는 공개 프로필 수 상한. */
+const PROFILE_BATCH_LIMIT = 100;
 
 // Get all users for sitemap generation
 export const getAllUsersForSitemap = query({
@@ -102,78 +104,72 @@ export const currentUser = query({
   },
 });
 
+/**
+ * What anyone may read about a member. `userProfiles` also holds the email, real
+ * name, locale and provider id; those belong to the owner alone and are served
+ * only by `currentUser`. Keep queries that take a user id on this projection.
+ */
+export const publicProfileValidator = v.object({
+  _id: v.id('userProfiles'),
+  _creationTime: v.number(),
+  userId: v.id('users'),
+  displayName: v.string(),
+  organization: v.optional(v.string()),
+  description: v.optional(v.string()),
+  avatarUrl: v.optional(v.string()),
+  socialLinks: v.optional(v.array(v.string())),
+  tags: v.optional(v.array(v.string())),
+  lookingFor: v.optional(v.string()),
+  expectations: v.optional(v.string()),
+});
+
+export function toPublicProfile(
+  profile: Doc<'userProfiles'>,
+): Infer<typeof publicProfileValidator> {
+  return {
+    _id: profile._id,
+    _creationTime: profile._creationTime,
+    userId: profile.userId,
+    displayName: profile.displayName,
+    organization: profile.organization,
+    description: profile.description,
+    avatarUrl: profile.avatarUrl,
+    socialLinks: profile.socialLinks,
+    tags: profile.tags,
+    lookingFor: profile.lookingFor,
+    expectations: profile.expectations,
+  };
+}
+
 // Get user profile by user ID
 export const getProfile = query({
   args: { userId: v.id('users') },
-  returns: v.union(
-    v.object({
-      _id: v.id('userProfiles'),
-      _creationTime: v.number(),
-      userId: v.id('users'),
-      email: v.string(),
-      displayName: v.string(),
-      name: v.optional(v.string()),
-      organization: v.optional(v.string()),
-      description: v.optional(v.string()),
-      avatarUrl: v.optional(v.string()),
-      deletedAt: v.optional(v.string()),
-      githubId: v.optional(v.string()),
-      socialLinks: v.optional(v.array(v.string())),
-      tags: v.optional(v.array(v.string())),
-      lookingFor: v.optional(v.string()),
-      expectations: v.optional(v.string()),
-      locale: v.optional(v.string()),
-      displayNameLower: v.optional(v.string()),
-    }),
-    v.null(),
-  ),
+  returns: v.union(publicProfileValidator, v.null()),
   handler: async (ctx, args) => {
-    // Query userProfiles by userId
     const profile = await ctx.db
       .query('userProfiles')
       .withIndex('by_user', (q) => q.eq('userId', args.userId))
       .first();
 
-    return profile;
+    return profile ? toPublicProfile(profile) : null;
   },
 });
 
 // 여러 사용자 프로필을 한번에 조회
 export const getProfilesByUserIds = query({
   args: { userIds: v.array(v.id('users')) },
-  returns: v.record(
-    v.string(),
-    v.object({
-      _id: v.id('userProfiles'),
-      _creationTime: v.number(),
-      userId: v.id('users'),
-      displayName: v.string(),
-      email: v.string(),
-      name: v.optional(v.string()),
-      organization: v.optional(v.string()),
-      description: v.optional(v.string()),
-      avatarUrl: v.optional(v.string()),
-      deletedAt: v.optional(v.string()),
-      githubId: v.optional(v.string()),
-      socialLinks: v.optional(v.array(v.string())),
-      tags: v.optional(v.array(v.string())),
-      lookingFor: v.optional(v.string()),
-      expectations: v.optional(v.string()),
-      locale: v.optional(v.string()),
-      displayNameLower: v.optional(v.string()),
-    }),
-  ),
+  returns: v.record(v.string(), publicProfileValidator),
   handler: async (ctx, args) => {
-    const result: Record<string, any> = {};
+    const result: Record<string, Infer<typeof publicProfileValidator>> = {};
 
-    for (const userId of args.userIds) {
+    for (const userId of [...new Set(args.userIds)].slice(0, PROFILE_BATCH_LIMIT)) {
       const profile = await ctx.db
         .query('userProfiles')
         .withIndex('by_user', (q) => q.eq('userId', userId))
         .first();
 
       if (profile) {
-        result[userId.toString()] = profile;
+        result[userId] = toPublicProfile(profile);
       }
     }
 
@@ -300,9 +296,7 @@ export const getProfileByDisplayName = query({
     const profile =
       (await ctx.db
         .query('userProfiles')
-        .withIndex('by_display_name_lower', (q) =>
-          q.eq('displayNameLower', searchDisplayName),
-        )
+        .withIndex('by_display_name_lower', (q) => q.eq('displayNameLower', searchDisplayName))
         .first()) ??
       // 백필이 끝나기 전 문서에는 정규화 키가 없다. 이 폴백도 인덱스 조회라
       // 전체 스캔으로 돌아가지는 않는다. 백필 완료 후 제거해도 된다.

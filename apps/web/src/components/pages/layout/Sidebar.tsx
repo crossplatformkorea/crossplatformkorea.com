@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { cn } from '@/lib/utils';
 import { Button } from '../../uis/Button';
 import { createSignInHref } from '@/lib/authRedirect';
+import logo from '@/assets/logo.png';
 
 interface SidebarProps {
   isOpen?: boolean;
@@ -46,7 +47,7 @@ export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
       {onClose && (
         <div className="absolute left-0 right-0 top-0 z-10 flex h-14 items-center justify-between border-b border-border/70 bg-card/95 px-3 backdrop-blur-sm md:hidden">
           <div className="flex min-w-0 items-center gap-2.5">
-            <img src="/assets/logo.png" alt="" className="h-8 w-8 shrink-0" />
+            <img src={logo} alt="" className="h-8 w-8 shrink-0" />
             <span className="truncate text-sm font-semibold tracking-[-0.02em]">
               {t('common.appName')}
             </span>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { Suspense, lazy, useEffect, useState, useRef, useCallback } from 'react';
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useMutation } from 'convex/react';
 import { api } from '@convex/_generated/api';
@@ -15,19 +15,22 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { revealVariants, staggerVariants } from '@/lib/motion';
 import { createSignInHref } from '@/lib/authRedirect';
 import ConfirmDeleteModal from '@/components/modals/ConfirmDeleteModal';
-import PostWriteModal from '../PostWriteModal';
 import NotFound from '@/components/pages/NotFound';
 import Comments from './Comments';
 import { useAuthStore } from '@/stores/authStore';
 import { toast } from 'sonner';
-import { cn, devConsole } from '@/lib/utils';
+import { cn, createUserProfileLink, devConsole } from '@/lib/utils';
 import { userFacingErrorMessage } from '@/lib/errors';
 import { commentIdFromHash } from '@/lib/notificationTarget';
 import { postPublishedTime } from '@/lib/postTime';
 import { Button } from '@/components/uis/Button';
 import { useMetaTags } from '@/hooks/useMetaTags';
+import { loadRouteModule } from '@/lib/routeImport';
 import { buildBlogPosting, buildBreadcrumbs, buildFaqPage, buildVideoObject } from '@/lib/jsonLd';
 import { getCategoryByKey } from '@convex/constants';
+
+// Only the author can edit, so readers never download the editor.
+const PostWriteModal = lazy(() => loadRouteModule(() => import('../PostWriteModal')));
 
 export default function PostDetailsPage() {
   const { isAuthenticated } = useAuthStore();
@@ -206,13 +209,16 @@ export default function PostDetailsPage() {
           twitterDescription: plainExcerpt || `${post.title} - Cross-Platform Korea 커뮤니티`,
           twitterImage: ogImage,
           canonical: canonicalPath,
-          author: author?.name || author?.displayName || undefined,
+          author: author?.displayName,
           publishedTime: publishedIso,
           modifiedTime: modifiedIso,
           articleSection: post.category,
           articleTags: post.tags,
         }
-      : undefined,
+      : post === null
+        ? // This effect runs after the one of <NotFound>, so it has to agree with it.
+          { title: `${t('errors.notFound.title')} | Cross-Platform Korea`, noindex: true }
+        : undefined,
   );
 
   // Inject per-type JSON-LD blocks. Each block uses a unique `data-schema` id
@@ -230,10 +236,8 @@ export default function PostDetailsPage() {
       datePublished: publishedIso,
       dateModified: modifiedIso,
       author: {
-        name: author.name || author.displayName || 'Anonymous',
-        url: author.displayName
-          ? `https://crossplatformkorea.com/@${encodeURIComponent(author.displayName)}`
-          : undefined,
+        name: author.displayName,
+        url: `https://crossplatformkorea.com${createUserProfileLink(author.displayName)}`,
       },
       category: post.category,
       tags: post.tags,
@@ -244,13 +248,14 @@ export default function PostDetailsPage() {
 
     const breadcrumbs = buildBreadcrumbs({
       categoryLabel,
+      categorySlug: getCategoryByKey(post.category)?.slug,
       postTitle: post.title,
       postUrl: canonicalUrl,
     });
 
     const faqPage = buildFaqPage(post.content || '');
     const videoObject = buildVideoObject({
-      content: post.content || '',
+      content: [post.youtubeUrl, post.content].filter(Boolean).join('\n'),
       postTitle: post.title,
       description: plainExcerpt || post.title,
       datePublished: publishedIso,
@@ -419,21 +424,23 @@ export default function PostDetailsPage() {
       )}
 
       {/* 수정 및 삭제 모달은 로딩 상태와 관계없이 항상 조건부 렌더링 */}
-      {post && (
-        <PostWriteModal
-          isOpen={isEditModalOpen}
-          onClose={() => setIsEditModalOpen(false)}
-          isEditMode={true}
-          postId={post._id}
-          defaultTitle={post.title}
-          defaultContent={post.content}
-          defaultCategory={post.category}
-          defaultTags={post.tags}
-          defaultThumbnail={post.thumbnail}
-          defaultYoutubeUrl={post.youtubeUrl}
-          defaultPublishAt={post.publishAt}
-          defaultStatus={post.status}
-        />
+      {post && (isAuthor || isEditModalOpen) && (
+        <Suspense fallback={null}>
+          <PostWriteModal
+            isOpen={isEditModalOpen}
+            onClose={() => setIsEditModalOpen(false)}
+            isEditMode={true}
+            postId={post._id}
+            defaultTitle={post.title}
+            defaultContent={post.content}
+            defaultCategory={post.category}
+            defaultTags={post.tags}
+            defaultThumbnail={post.thumbnail}
+            defaultYoutubeUrl={post.youtubeUrl}
+            defaultPublishAt={post.publishAt}
+            defaultStatus={post.status}
+          />
+        </Suspense>
       )}
 
       {/* 삭제 확인 모달 */}

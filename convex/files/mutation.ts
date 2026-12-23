@@ -40,10 +40,25 @@ export const saveFileMetadata = mutation({
       throw new Error('Authentication required');
     }
 
+    // One storage object has one owner. Recording it twice would let a second
+    // account claim, and then delete, somebody else's upload.
+    const existing = await ctx.db
+      .query('files')
+      .withIndex('by_storage_id', (q) => q.eq('storageId', args.storageId))
+      .first();
+    if (existing && existing.userId !== userId) {
+      throw new Error('Not authorized to use this file');
+    }
+
     // Get the URL for the file
     const url = await ctx.storage.getUrl(args.storageId);
     if (!url) {
       throw new Error('Failed to generate URL for uploaded file');
+    }
+
+    // A retried request reuses the record it already created.
+    if (existing) {
+      return { success: true, fileId: existing._id, storageId: args.storageId, url };
     }
 
     // Insert file metadata into database with the URL

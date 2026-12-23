@@ -4,7 +4,7 @@ import { useQuery } from 'convex/react';
 import { api } from '@convex/_generated/api';
 import { cn } from '@/lib/utils';
 import { ArrowLeft } from 'lucide-react';
-import { t } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/uis/Button';
 import PostListItem from '../community/Post/posts/PostListItem';
 import { resolvePostStatus } from '@convex/posts/visibility';
@@ -14,6 +14,7 @@ import NotFound from '../NotFound';
 import { useMetaTags } from '@/hooks/useMetaTags';
 
 export default function UserProfilePage() {
+  const { t } = useTranslation();
   const { displayName } = useParams<{ displayName: string }>();
   const navigate = useNavigate();
   const [selectedTab, setSelectedTab] = useState<'posts' | 'about'>('posts');
@@ -22,8 +23,9 @@ export default function UserProfilePage() {
   const rawDisplayName = displayName || '';
   const isValidUserProfile = rawDisplayName.startsWith('@');
 
-  // Extract displayName from the parameter (remove @ prefix and decode)
-  const decodedDisplayName = isValidUserProfile ? decodeURIComponent(rawDisplayName.slice(1)) : '';
+  // The router has already decoded the parameter; decoding again throws on a
+  // name or a mistyped URL that contains a literal "%".
+  const decodedDisplayName = isValidUserProfile ? rawDisplayName.slice(1) : '';
 
   // Fetch user data by display name (case-insensitive)
   const user = useQuery(
@@ -34,13 +36,17 @@ export default function UserProfilePage() {
   // Fetch user's posts with pagination (only if we have a user and pass the correct userId)
   const userPosts = useQuery(
     api.posts.query.getPostsByAuthor,
-    user && user !== null ? { authorId: user.userId, limit: 10 } : 'skip', // Use userId instead of _id
+    user && user !== null ? { authorId: user.userId, limit: 50 } : 'skip', // Use userId instead of _id
   );
 
   // The server only returns drafts and scheduled rows to their own author, so
   // these groups are non-empty exactly when you are looking at your own profile.
   const groupedPosts = useMemo(() => {
-    const groups: { published: typeof userPosts; scheduled: typeof userPosts; draft: typeof userPosts } = {
+    const groups: {
+      published: typeof userPosts;
+      scheduled: typeof userPosts;
+      draft: typeof userPosts;
+    } = {
       published: [],
       scheduled: [],
       draft: [],
@@ -69,7 +75,15 @@ export default function UserProfilePage() {
           twitterTitle: `${user.displayName || 'User'} | Cross-Platform Korea`,
           twitterDescription: user.description || `${user.displayName}'s profile`,
         }
-      : undefined,
+      : {
+          // This effect runs after the one of <NotFound>, so it has to agree with it.
+          title: !isValidUserProfile
+            ? `${t('errors.notFound.title')} | Cross-Platform Korea`
+            : user === null
+              ? `${t('user.userNotFound')} | Cross-Platform Korea`
+              : 'Cross-Platform Korea',
+          noindex: !isValidUserProfile || user === null,
+        },
   );
 
   // Add JSON-LD structured data for user profiles
@@ -80,7 +94,7 @@ export default function UserProfilePage() {
         '@type': 'Person',
         name: user.displayName || 'Anonymous',
         description: user.description,
-        url: window.location.href,
+        url: `${window.location.origin}${window.location.pathname}`,
         image: user.avatarUrl,
         worksFor: user.organization
           ? {
@@ -88,7 +102,7 @@ export default function UserProfilePage() {
               name: user.organization,
             }
           : undefined,
-        sameAs: [user.socialLinks].filter(Boolean),
+        sameAs: user.socialLinks,
       };
 
       // Remove existing structured data script if any
@@ -145,7 +159,7 @@ export default function UserProfilePage() {
         </div>
 
         <div className="surface-card p-8 text-center">
-          <h2 className="text-2xl font-bold mb-2">{t('user.userNotFound')}</h2>
+          <h1 className="text-2xl font-bold mb-2">{t('user.userNotFound')}</h1>
           <p className="text-muted-foreground">{t('user.userNotFoundMessage')}</p>
         </div>
       </div>
@@ -195,6 +209,7 @@ export default function UserProfilePage() {
               ? 'border-b-2 border-primary text-primary'
               : 'text-muted-foreground hover:text-foreground',
           )}
+          aria-pressed={selectedTab === 'posts'}
           onClick={() => setSelectedTab('posts')}
         >
           {t('user.posts')}
@@ -207,6 +222,7 @@ export default function UserProfilePage() {
               ? 'border-b-2 border-primary text-primary'
               : 'text-muted-foreground hover:text-foreground',
           )}
+          aria-pressed={selectedTab === 'about'}
           onClick={() => setSelectedTab('about')}
         >
           {t('user.about')}
@@ -268,7 +284,7 @@ export default function UserProfilePage() {
                   <section key={key} className="space-y-4">
                     {/* Only the author ever sees more than one group, so a lone
                         published list stays unlabelled as before. */}
-                    {(groupedPosts.scheduled?.length || groupedPosts.draft?.length) ? (
+                    {groupedPosts.scheduled?.length || groupedPosts.draft?.length ? (
                       <div className="flex items-center gap-3">
                         <h3 className="text-sm font-semibold text-foreground">
                           {t(`posts.status.${key}Section`)}
@@ -278,9 +294,7 @@ export default function UserProfilePage() {
                       </div>
                     ) : null}
                     <div className="space-y-4">
-                      {posts?.map((post) => (
-                        <PostListItem key={post._id} post={post} />
-                      ))}
+                      {posts?.map((post) => <PostListItem key={post._id} post={post} />)}
                     </div>
                   </section>
                 ))}
@@ -294,10 +308,8 @@ export default function UserProfilePage() {
           <h2 className="text-xl font-bold mb-4">
             {t('user.aboutUser', { name: userDisplayName || t('user.anonymousUser') })}
           </h2>
-          {description ? (
+          {description && (
             <p className="text-muted-foreground mb-4 whitespace-pre-wrap">{description}</p>
-          ) : (
-            <p className="text-muted-foreground mb-4">{t('user.noDescription')}</p>
           )}
           {lookingFor && (
             <div className="mb-4">

@@ -37,6 +37,14 @@
   --paper: #2d2d2d;
 }
 
+/* Break Korean headings between words, not inside them. */
+h1:lang(ko),
+h2:lang(ko),
+h3:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
 .docusaurus-highlight-code-line {
   display: block;
   margin: 0 calc(-1 * var(--ifm-pre-padding));

@@ -2,10 +2,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../uis/Button';
 import { Home, ArrowLeft } from 'lucide-react';
+import { useMetaTags } from '../../hooks/useMetaTags';
 
 export default function NotFound() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  // Hosting answers every path with 200, so this is what keeps it out of search.
+  useMetaTags({ title: `${t('errors.notFound.title')} | Cross-Platform Korea`, noindex: true });
 
   return (
     <div className="surface-card relative flex min-h-[60vh] flex-col items-center justify-center overflow-hidden px-4 py-12">

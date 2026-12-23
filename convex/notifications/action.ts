@@ -80,20 +80,21 @@ export const sendPushNotification = internalAction({
       const errors: string[] = [];
       let sentCount = 0;
 
-      results.forEach((result: any, index: number) => {
+      for (const [index, result] of results.entries()) {
         if (result.status === 'fulfilled') {
           sentCount++;
         } else {
           errors.push(`Subscription ${index}: ${result.reason?.message || 'Unknown error'}`);
 
-          // 410 Gone 에러인 경우 구독을 비활성화
-          if (result.reason?.statusCode === 410) {
-            void ctx.runMutation(internal.notifications.mutation.deactivateSubscription, {
+          // The push service answers 404 or 410 once a subscription is gone.
+          // Await the write: work still pending when an action returns is dropped.
+          if (result.reason?.statusCode === 410 || result.reason?.statusCode === 404) {
+            await ctx.runMutation(internal.notifications.mutation.deactivateSubscription, {
               endpoint: subscriptions[index].endpoint,
             });
           }
         }
-      });
+      }
 
       return {
         success: sentCount > 0,
@@ -180,7 +181,7 @@ export const sendNotificationWithPush = internalAction({
         url: args.postId
           ? `/post/${args.postId}`
           : args.showcaseId
-            ? `/showcase/${args.showcaseId}`
+            ? '/showcase?collection=community'
             : '/',
       },
     );

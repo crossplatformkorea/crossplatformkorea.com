@@ -23,23 +23,23 @@
   },
   "dependencies": {
     "@auth/core": "0.41.3",
-    "@convex-dev/auth": "0.0.86",
+    "@convex-dev/auth": "0.0.100",
     "@convex-dev/persistent-text-streaming": "0.3.3",
-    "convex": "1.45.0",
+    "convex": "1.48.0",
     "oslo": "1.2.1",
     "resend": "4.4.0",
     "web-push": "3.6.7"
   },
   "overrides": {
-    "@types/react": "19.1.2",
-    "convex": "1.45.0"
+    "@types/react": "19.1.2"
   },
   "devDependencies": {
-    "@eslint/js": "9.25.1",
+    "@eslint/js": "9.39.5",
     "@types/node": "22.14.1",
     "@types/web-push": "3.6.4",
+    "convex-test": "0.0.76",
     "dotenv": "16.5.0",
-    "eslint": "9.25.1",
+    "eslint": "9.39.5",
     "eslint-plugin-react-hooks": "5.2.0",
     "eslint-plugin-react-refresh": "0.4.20",
     "globals": "16.0.0",

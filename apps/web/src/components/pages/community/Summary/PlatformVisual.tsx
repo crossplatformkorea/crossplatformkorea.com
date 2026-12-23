@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { motion, useInView, useReducedMotion, useSpring } from 'framer-motion';
 import { Globe2, Monitor, Smartphone } from 'lucide-react';
 import { entranceEase, interactionSpring } from '@/lib/motion';
+import logo from '@/assets/logo.png';
 
 export default function PlatformVisual() {
   const visualRef = useRef<HTMLDivElement>(null);
@@ -81,7 +82,7 @@ export default function PlatformVisual() {
       <div className="platform-axis platform-axis-vertical" />
       <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
         <motion.div className="platform-core" {...nodeMotion(0.15, -6)}>
-          <img src="/assets/logo.png" alt="" className="h-full w-full object-contain" />
+          <img src={logo} alt="" className="h-full w-full object-contain" />
         </motion.div>
       </div>
       <motion.div className="platform-node platform-node-mobile" {...nodeMotion(0.28, -6)}>

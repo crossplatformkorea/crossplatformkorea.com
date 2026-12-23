@@ -45,9 +45,12 @@ export const getAll = query({
 
 // Get a single feature request by ID
 export const getById = query({
-  args: { id: v.id("featureRequests") },
+  // A string, because the value comes straight from the page URL: a mistyped
+  // link should read as "not found" rather than fail validation and crash.
+  args: { id: v.string() },
   handler: async (ctx, args) => {
-    const featureRequest = await ctx.db.get(args.id);
+    const id = ctx.db.normalizeId("featureRequests", args.id);
+    const featureRequest = id ? await ctx.db.get(id) : null;
 
     // Return null if not found or soft-deleted
     if (!featureRequest || featureRequest.deletedAt) {
@@ -60,17 +63,18 @@ export const getById = query({
 
 // Get comments for a feature request
 export const getComments = query({
-  args: { featureRequestId: v.id("featureRequests") },
+  args: { featureRequestId: v.string() },
   handler: async (ctx, args) => {
     // A deleted request takes its discussion with it.
-    const featureRequest = await ctx.db.get(args.featureRequestId);
+    const id = ctx.db.normalizeId("featureRequests", args.featureRequestId);
+    const featureRequest = id ? await ctx.db.get(id) : null;
     if (!featureRequest || featureRequest.deletedAt) {
       return [];
     }
 
     const comments = await ctx.db
       .query("featureRequestComments")
-      .withIndex("by_featureRequest", (q) => q.eq("featureRequestId", args.featureRequestId))
+      .withIndex("by_featureRequest", (q) => q.eq("featureRequestId", featureRequest._id))
       .order("asc")
       .collect();
 

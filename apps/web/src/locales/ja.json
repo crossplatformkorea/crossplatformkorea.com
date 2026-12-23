@@ -97,10 +97,13 @@
       "linkRequired": "ウェブサイト、App Store、Play Storeのうち少なくとも1つのリンクが必要です。"
     },
     "featureRequest": {
-      "titleTooShort": "タイトルは3文字以上で入力してください。"
+      "titleTooShort": "タイトルは3文字以上で入力してください。",
+      "titleTooLong": "タイトルは120文字以内で入力してください。",
+      "descriptionTooLong": "説明は5,000文字以内で入力してください。"
     },
     "comment": {
-      "empty": "コメントを入力してください。"
+      "empty": "コメントを入力してください。",
+      "tooLong": "コメントは5,000文字以内で入力してください。"
     },
     "chat": {
       "apiKeyInvalidFormat": "APIキーの形式が正しくありません。「sk-」で始まる必要があります。"
@@ -115,7 +118,10 @@
     "conversationCreateFailed": "新しい会話を開始できませんでした。もう一度お試しください。",
     "conversationDeleteFailed": "会話を削除できませんでした。もう一度お試しください。",
     "profileSaveFailed": "プロフィールを保存できませんでした。もう一度お試しください。",
-    "signOutFailed": "ログアウトできませんでした。もう一度お試しください。"
+    "signOutFailed": "ログアウトできませんでした。もう一度お試しください。",
+    "titleTooLong": "タイトルは200文字以内で入力してください。",
+    "contentTooLong": "本文が長すぎます。短くしてからもう一度お試しください。",
+    "categoryInvalid": "有効なカテゴリを選択してください。"
   },
   "profile": {
     "title": "プロフィール",
@@ -195,8 +201,6 @@
     "signingOut": "ログアウト中…",
     "signOut": "ログアウト",
     "returnToHome": "ホームに戻る",
-    "loginToAccess": "サインインして始める",
-    "signIn": "サインイン",
     "signInWithGithub": "GitHubでログイン",
     "signingInWithGithub": "GitHubでログイン中…",
     "errors": {
@@ -307,6 +311,7 @@
     "featureRequests": "機能リクエスト"
   },
   "featureRequest": {
+    "commentCount": "コメント{{count}}件",
     "header": {
       "eyebrow": "コミュニティ / 一緒につくろう",
       "listKicker": "アイデア / ディスカッション",
@@ -652,6 +657,7 @@
     "reload": "再読み込み"
   },
   "notifications": {
+    "browserUnsupported": "このブラウザはプッシュ通知に対応していません",
     "title": "通知",
     "bellAriaLabel": "通知を見る",
     "markAllAsRead": "すべて既読にする",
@@ -710,6 +716,8 @@
     "selectOne": "「{{title}}」を選択"
   },
   "meta": {
+    "homeTitle": "クロスプラットフォームコリア — 韓国のクロスプラットフォーム開発者コミュニティ",
+    "homeDescription": "React Native、Flutter、Kotlin Multiplatform、Tauri、Electronなど、クロスプラットフォーム開発のニュース・Q&A・ショーケースを共有する韓国の開発者コミュニティ。",
     "title": "クロスプラットフォームコリア",
     "description": "韓国クロスプラットフォーム開発者コミュニティ",
     "keywords": "クロスプラットフォーム, 開発者, コミュニティ, React Native, Flutter, PWA, モバイル開発"
@@ -731,7 +739,7 @@
       "placeholder": "OpenAI APIキーを入力してください",
       "save": "APIキーを保存",
       "missing": "まずOpenAI APIキーを設定してください",
-      "sessionNotice": "⚠️ APIキーはデータベースに保存され、セキュリティのため暗号化されます。",
+      "sessionNotice": "APIキーはアカウントに紐づけてサーバーに保存されます。利用上限を設定した専用キーの使用をおすすめします。",
       "configure": "設定"
     },
     "errors": {

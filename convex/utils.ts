@@ -134,3 +134,32 @@ export function getNotificationMessages(
     : messages.en;
   return localeMessages[type];
 }
+
+/**
+ * Read the text deltas out of a chunk of an OpenAI event stream. Network chunks
+ * split lines anywhere, so the unfinished last line comes back as `rest` and has
+ * to be put in front of the next chunk; parsing it early would drop those words.
+ */
+export function readChatDeltas(buffer: string): {
+  deltas: string[];
+  rest: string;
+  finished: boolean;
+} {
+  const lines = buffer.split('\n');
+  const rest = lines.pop() ?? '';
+  const deltas: string[] = [];
+
+  for (const line of lines) {
+    if (!line.startsWith('data:')) continue;
+    const data = line.slice('data:'.length).trim();
+    if (data === '[DONE]') return { deltas, rest: '', finished: true };
+    try {
+      const content: unknown = JSON.parse(data).choices?.[0]?.delta?.content;
+      if (typeof content === 'string' && content) deltas.push(content);
+    } catch {
+      // A complete line that is not JSON carries no text for us.
+    }
+  }
+
+  return { deltas, rest, finished: false };
+}

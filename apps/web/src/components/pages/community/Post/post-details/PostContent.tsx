@@ -1,14 +1,31 @@
-import { Children, isValidElement, type ReactNode } from 'react';
+import { Children, Suspense, isValidElement, lazy, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { vscDarkPlus, vs } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { YouTubeEmbed } from '@/components/uis/YouTubeEmbed';
 import { extractYouTubeVideoId } from '@/utils/youtube';
 import { preprocessPostMarkdown } from '@/lib/postMarkup';
 import { postHtmlPlugins } from '@/lib/postHtml';
 import { useIsDarkTheme } from '@/hooks/useTheme';
+import { codeBlockStyle } from './codeBlockStyle';
+
+// Most posts have no code, so the highlighter only loads with the first block.
+// If it cannot be loaded, the article still shows the code without colours.
+const HighlightedCode = lazy(() =>
+  import('./HighlightedCode').catch(() => ({
+    default: ({ code }: { code: string; language: string; isDark: boolean }) => (
+      <PlainCode code={code} />
+    ),
+  })),
+);
+
+function PlainCode({ code }: { code: string }) {
+  return (
+    <pre style={{ ...codeBlockStyle, overflow: 'auto', color: 'hsl(var(--foreground))' }}>
+      <code>{code}</code>
+    </pre>
+  );
+}
 
 // Compare resolved origins: "//host" and look-alike hosts such as
 // "https://crossplatformkorea.com.example" must still count as external.
@@ -96,23 +113,13 @@ export default function PostContent({
               ? child
               : null;
             const language = /language-([\w+-]+)/.exec(code?.props.className || '')?.[1] || 'text';
+            const source = codeText(children).replace(/\n$/, '');
             return (
               <div className="article-code">
                 <div className="article-code-label">{language}</div>
-                <SyntaxHighlighter
-                  language={language}
-                  style={isDark ? vscDarkPlus : vs}
-                  customStyle={{
-                    margin: 0,
-                    padding: '1.25rem',
-                    fontSize: '0.8125rem',
-                    lineHeight: '1.7',
-                    borderRadius: 0,
-                  }}
-                  wrapLongLines={false}
-                >
-                  {codeText(children).replace(/\n$/, '')}
-                </SyntaxHighlighter>
+                <Suspense fallback={<PlainCode code={source} />}>
+                  <HighlightedCode code={source} language={language} isDark={isDark} />
+                </Suspense>
               </div>
             );
           },

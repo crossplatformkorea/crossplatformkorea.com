@@ -53,8 +53,9 @@ export const deleteFileByStorageId = action({
       storageId: args.storageId,
     });
 
-    // If a record exists, check ownership
-    if (file && file.ownerId !== userId) {
+    // Without a record there is no owner to check against, so refuse: a bare
+    // storage id must not be enough to delete a file.
+    if (!file || file.ownerId !== userId) {
       throw new Error('Not authorized to delete this file');
     }
 
@@ -62,10 +63,7 @@ export const deleteFileByStorageId = action({
       // Delete from storage
       await ctx.storage.delete(args.storageId);
 
-      // If we found a file record, delete it too
-      if (file) {
-        await ctx.runMutation(internal.files.mutation.deleteFileRecord, { fileId: file._id });
-      }
+      await ctx.runMutation(internal.files.mutation.deleteFileRecord, { fileId: file._id });
 
       return { success: true };
     } catch (error) {

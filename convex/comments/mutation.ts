@@ -1,8 +1,12 @@
-import { v } from 'convex/values';
+import { ConvexError, v } from 'convex/values';
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { mutation } from '../_generated/server';
 import { Id } from '../_generated/dataModel';
 import { internal } from '../_generated/api';
+import { ErrorCode } from '../constants';
+import { canSeePost, canSeePostId, canUserSeePost } from '../posts/query';
+import { extractMentions, resolveMentions } from '../utils/mentions';
+import { MAX_COMMENT_LENGTH, MAX_MENTIONS } from '../validators';
 
 // 댓글 추가
 export const addComment = mutation({
@@ -18,79 +22,69 @@ export const addComment = mutation({
       throw new Error('Authentication required');
     }
 
-    // 직접 전달받은 mentionedUsers 사용하거나 콘텐츠에서 추출
-    const finalMentionedUsers: Id<'users'>[] = [];
-
-    if (args.mentionedUsers && args.mentionedUsers.length > 0) {
-      // react-mentions에서 전달받은 mentionedUsers 사용
-      finalMentionedUsers.push(...args.mentionedUsers);
-    } else {
-      // mentionedUsers가 전달되지 않은 경우, 기존 방식으로 추출
-      const mentionRegex = /@(\w+)/g;
-      let match;
-
-      while ((match = mentionRegex.exec(args.content)) !== null) {
-        const displayName = match[1];
-        // displayName으로 사용자 찾기 - 타입 주석 추가
-        const userProfile = await ctx.db
-          .query('userProfiles')
-          .filter((q) => q.eq(q.field('displayName'), displayName))
-          .first();
-
-        if (userProfile && !finalMentionedUsers.includes(userProfile.userId)) {
-          finalMentionedUsers.push(userProfile.userId);
-        }
-      }
+    const content = args.content.trim();
+    if (!content) {
+      throw new ConvexError(ErrorCode.COMMENT_EMPTY);
     }
+    if (content.length > MAX_COMMENT_LENGTH) {
+      throw new ConvexError(ErrorCode.COMMENT_TOO_LONG);
+    }
+
+    const post = await ctx.db.get(args.postId);
+    if (!post || !(await canSeePost(ctx, post))) {
+      throw new Error('Post not found');
+    }
+
+    // react-mentions가 보낸 목록을 쓰고, 없으면 본문에서 추출한다. 두 경로 모두
+    // 상한이 있어야 댓글 하나로 전체 회원에게 알림을 보낼 수 없다.
+    const finalMentionedUsers: Id<'users'>[] = args.mentionedUsers?.length
+      ? [...new Set(args.mentionedUsers)].slice(0, MAX_MENTIONS)
+      : await resolveMentions(ctx, extractMentions(content));
 
     const commentId = await ctx.db.insert('comments', {
       postId: args.postId,
       authorId: userId,
-      content: args.content,
+      content,
       likeCount: 0,
       likedBy: [],
       mentionedUsers: finalMentionedUsers.length > 0 ? finalMentionedUsers : undefined,
       updatedAt: new Date().toISOString(),
     });
 
-    const post = await ctx.db.get(args.postId);
+    // 게시물의 댓글 수 증가
+    await ctx.db.patch(args.postId, {
+      commentCount: (post.commentCount || 0) + 1,
+    });
 
-    if (post) {
-      // 게시물의 댓글 수 증가
-      await ctx.db.patch(args.postId, {
-        commentCount: (post.commentCount || 0) + 1,
+    // 게시물 작성자에게 댓글 알림 생성 (자신의 게시물이 아닌 경우에만)
+    if (post.authorId && post.authorId !== userId) {
+      // 댓글 작성자 정보 가져오기
+      const commenterProfile = await ctx.db
+        .query('userProfiles')
+        .withIndex('by_user', (q) => q.eq('userId', userId))
+        .first();
+
+      const commenterName = commenterProfile?.displayName || 'Someone';
+
+      // 게시물 작성자의 언어 설정 가져오기
+      const authorProfile = await ctx.db
+        .query('userProfiles')
+        .withIndex('by_user', (q) => q.eq('userId', post.authorId!))
+        .first();
+
+      const authorLocale = authorProfile?.locale || 'en';
+
+      // COMMENT_ON_POST 알림 생성
+      await ctx.runMutation(internal.notifications.mutation.createNotification, {
+        userId: post.authorId,
+        type: 'COMMENT_ON_POST',
+        postId: args.postId,
+        commentId: commentId,
+        triggeredById: userId,
+        commenterName: commenterName,
+        postTitle: post.title,
+        locale: authorLocale,
       });
-
-      // 게시물 작성자에게 댓글 알림 생성 (자신의 게시물이 아닌 경우에만)
-      if (post.authorId && post.authorId !== userId) {
-        // 댓글 작성자 정보 가져오기
-        const commenterProfile = await ctx.db
-          .query('userProfiles')
-          .withIndex('by_user', (q) => q.eq('userId', userId))
-          .unique();
-
-        const commenterName = commenterProfile?.displayName || 'Someone';
-
-        // 게시물 작성자의 언어 설정 가져오기
-        const authorProfile = await ctx.db
-          .query('userProfiles')
-          .withIndex('by_user', (q) => q.eq('userId', post.authorId!))
-          .unique();
-
-        const authorLocale = authorProfile?.locale || 'en';
-
-        // COMMENT_ON_POST 알림 생성
-        await ctx.runMutation(internal.notifications.mutation.createNotification, {
-          userId: post.authorId,
-          type: 'COMMENT_ON_POST',
-          postId: args.postId,
-          commentId: commentId,
-          triggeredById: userId,
-          commenterName: commenterName,
-          postTitle: post.title,
-          locale: authorLocale,
-        });
-      }
     }
 
     // 멘션된 사용자들에게 알림 생성
@@ -99,18 +93,19 @@ export const addComment = mutation({
       const mentionerProfile = await ctx.db
         .query('userProfiles')
         .withIndex('by_user', (q) => q.eq('userId', userId))
-        .unique();
+        .first();
 
       const mentionerName = mentionerProfile?.displayName || 'Someone';
 
       for (const mentionedUserId of finalMentionedUsers) {
         // 자기 자신에게는 알림을 보내지 않음
-        if (mentionedUserId !== userId) {
+        // 볼 수 없는 글의 제목이 알림으로 새지 않게 한다.
+        if (mentionedUserId !== userId && (await canUserSeePost(ctx, post, mentionedUserId))) {
           // 멘션된 사용자의 언어 설정 가져오기
           const mentionedUserProfile = await ctx.db
             .query('userProfiles')
             .withIndex('by_user', (q) => q.eq('userId', mentionedUserId))
-            .unique();
+            .first();
 
           const userLocale = mentionedUserProfile?.locale || 'en';
 
@@ -149,6 +144,9 @@ export const toggleLike = mutation({
     if (!comment) {
       throw new Error('Comment not found');
     }
+    if (!(await canSeePostId(ctx, comment.postId))) {
+      throw new Error('Comment not found');
+    }
 
     // 사용자가 이미 댓글에 좋아요를 눌렀는지 확인
     const likedBy = comment.likedBy || [];
@@ -177,7 +175,7 @@ export const toggleLike = mutation({
         const likerProfile = await ctx.db
           .query('userProfiles')
           .withIndex('by_user', (q) => q.eq('userId', userId))
-          .unique();
+          .first();
 
         const likerName = likerProfile?.displayName || 'Someone';
 
@@ -185,7 +183,7 @@ export const toggleLike = mutation({
         const commentAuthorProfile = await ctx.db
           .query('userProfiles')
           .withIndex('by_user', (q) => q.eq('userId', comment.authorId))
-          .unique();
+          .first();
 
         const authorLocale = commentAuthorProfile?.locale || 'en';
 

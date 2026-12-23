@@ -11,7 +11,9 @@
     <!-- Naver Search Advisor site verification -->
     <meta name="naver-site-verification" content="55e7dc5a139e45c25e1add8d6f57f5c678e2fed9" />
 
-    <meta property="og:image" content="/og-preview.jpg" />
+    <meta property="og:image" content="https://crossplatformkorea.com/og-preview.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
 
     <!-- PWA Meta Tags with dynamic theme color -->
     <!-- Set from the resolved theme by the script below and by the theme toggle -->
@@ -26,11 +28,11 @@
     <meta name="robots" content="index, follow" />
     <meta property="og:title" content="Cross-Platform Korea" />
     <meta property="og:description" content="한국 크로스플랫폼 개발자 커뮤니티" />
-    <meta property="og:locale" content="ko" />
+    <meta property="og:locale" content="ko_KR" />
     <meta property="og:site_name" content="Cross-Platform Korea" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://crossplatformkorea.com" />
-    <link rel="canonical" href="https://crossplatformkorea.com" />
+    <!-- No og:url or canonical here: this file answers every route, so a fixed value
+         tells link previews that each post is the home page. useMetaTags adds both. -->
 
     <!-- RSS / Atom autodiscovery — lets feed readers and Naver discover the feed -->
     <link rel="alternate" type="application/rss+xml" title="Cross-Platform Korea RSS" href="https://crossplatformkorea.com/rss.xml" />
@@ -41,7 +43,7 @@
     <meta name="twitter:description" content="한국 크로스플랫폼 개발자 커뮤니티" />
     <meta name="twitter:image" content="https://crossplatformkorea.com/og-preview.jpg" />
 
-    <!-- Sitelinks searchbox + org identity for Google / answer engines -->
+    <!-- Site and org identity for Google / answer engines -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -49,12 +51,7 @@
         "name": "Cross-Platform Korea",
         "alternateName": "크로스플랫폼 코리아",
         "url": "https://crossplatformkorea.com",
-        "inLanguage": "ko",
-        "potentialAction": {
-          "@type": "SearchAction",
-          "target": "https://crossplatformkorea.com/posts?q={search_term_string}",
-          "query-input": "required name=search_term_string"
-        }
+        "inLanguage": "ko"
       }
     </script>
     <script type="application/ld+json">

@@ -93,6 +93,8 @@ export default function NotificationBell() {
   };
 
   const hasUnread = unreadCount !== undefined && unreadCount > 0;
+  // The server stops counting at 100.
+  const shownCount = unreadCount !== undefined && unreadCount > 99 ? '99+' : unreadCount;
 
   return (
     <div className="relative" ref={dropdownRef}>
@@ -105,7 +107,7 @@ export default function NotificationBell() {
         className="relative p-2"
         aria-label={
           hasUnread
-            ? `${t('notifications.bellAriaLabel')} · ${t('notifications.unreadCount', { count: unreadCount })}`
+            ? `${t('notifications.bellAriaLabel')} · ${t('notifications.unreadCount', { count: shownCount })}`
             : t('notifications.bellAriaLabel')
         }
         aria-expanded={isOpen}
@@ -124,7 +126,7 @@ export default function NotificationBell() {
               'flex items-center justify-center',
             )}
           >
-            {unreadCount > 99 ? '99+' : unreadCount}
+            {shownCount}
           </span>
         )}
       </Button>
@@ -154,7 +156,7 @@ export default function NotificationBell() {
                 {/* Unread, matching the bell badge. */}
                 {hasUnread && (
                   <span className="text-sm text-muted-foreground ml-2 tabular-nums">
-                    ({unreadCount})
+                    ({shownCount})
                   </span>
                 )}
               </Link>

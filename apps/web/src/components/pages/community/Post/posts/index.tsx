@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { Suspense, lazy, memo, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { usePaginatedQuery, useQuery } from 'convex/react';
 import { ArrowDown, ArrowRight, Loader2, MessageSquare, PenLine } from 'lucide-react';
@@ -10,10 +10,12 @@ import { Button } from '@/components/uis/Button';
 import SignInAction from '@/components/uis/SignInAction';
 import TypingHeading from '@/components/uis/TypingHeading';
 import { useMetaTags } from '@/hooks/useMetaTags';
+import { loadRouteModule } from '@/lib/routeImport';
 import CategoriesBreadCrumbs from './CategoriesBreadCrumbs';
 import PostsSkeleton from './PostsSkeleton';
 import PostListItem from './PostListItem';
-import PostWriteModal from '../PostWriteModal';
+
+const PostWriteModal = lazy(() => loadRouteModule(() => import('../PostWriteModal')));
 
 const Posts = memo(function PostsPage() {
   const { t } = useTranslation();
@@ -53,11 +55,16 @@ const Posts = memo(function PostsPage() {
 
   return (
     <div className="journal-page">
-      <PostWriteModal
-        isOpen={isWriteModalOpen}
-        onClose={() => setIsWriteModalOpen(false)}
-        defaultCategory={category?.key || DEFAULT_CATEGORY}
-      />
+      {/* Stays mounted while open, so a dropped session cannot discard a draft. */}
+      {(isAuthenticated || isWriteModalOpen) && (
+        <Suspense fallback={null}>
+          <PostWriteModal
+            isOpen={isWriteModalOpen}
+            onClose={() => setIsWriteModalOpen(false)}
+            defaultCategory={category?.key || DEFAULT_CATEGORY}
+          />
+        </Suspense>
+      )}
       <header className="journal-header">
         <div className="section-kicker">{t('posts.eyebrow')}</div>
         <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">

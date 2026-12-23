@@ -16,6 +16,7 @@ import { Id } from '@convex/_generated/dataModel';
 import PageHeader from '../uis/PageHeader';
 import { createSignInHref } from '../../lib/authRedirect';
 import { notificationHref } from '../../lib/notificationTarget';
+import { useMetaTags } from '../../hooks/useMetaTags';
 
 const formatTimeAgo = (timestamp: number) => {
   const locale = getLocale();
@@ -30,6 +31,7 @@ const formatTimeAgo = (timestamp: number) => {
 
 export default function NotificationsPage() {
   const { isAuthenticated, isLoading } = useConvexAuth();
+  useMetaTags({ title: `${t('notifications.title')} | Cross-Platform Korea`, noindex: true });
   const navigate = useNavigate();
   const location = useLocation();
   const [selectedNotifications, setSelectedNotifications] = useState<Set<Id<'notifications'>>>(

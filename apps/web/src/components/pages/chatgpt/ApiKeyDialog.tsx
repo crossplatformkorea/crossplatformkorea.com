@@ -72,11 +72,13 @@ export function ApiKeyDialog({
         </DialogHeader>
         <div className="space-y-4">
           <div>
-            <label className="text-sm font-medium mb-2 block text-gray-700 dark:text-zinc-300">
+            <label htmlFor="chat-api-key" className="text-sm font-medium mb-2 block text-gray-700 dark:text-zinc-300">
               {t('chat.apiKey.label')}
             </label>
             <input
+              id="chat-api-key"
               type="password"
+              autoComplete="off"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder={t('chat.apiKey.placeholder')}

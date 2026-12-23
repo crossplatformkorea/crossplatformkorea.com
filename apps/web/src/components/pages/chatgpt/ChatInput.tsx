@@ -61,7 +61,9 @@ export function ChatInput({
     <div className="p-4 border-t border-gray-200 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-900 flex-shrink-0">
       {/* Error message */}
       {error && (
-        <div className="mb-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+        <div
+          role="alert"
+          className="mb-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
           <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
           <button
             onClick={() => setError(null)}
@@ -79,6 +81,7 @@ export function ChatInput({
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             onKeyDown={handleKeyDown}
+            aria-label={t('chat.typeMessage')}
             placeholder={hasApiKey ? t('chat.typeMessage') : t('chat.configureApiKey')}
             disabled={!hasApiKey || isSending}
             className={cn(
@@ -102,6 +105,7 @@ export function ChatInput({
             onClick={() => void handleSendMessage(selectedModel)}
             disabled={!hasApiKey || !message.trim() || isSending}
             size="sm"
+            aria-label={t('chat.send')}
             className="absolute right-2 top-1/2 transform -translate-y-1/2 p-2 h-8 w-8 rounded-lg"
           >
             <Send size={14} />

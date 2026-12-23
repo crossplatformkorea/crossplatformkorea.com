@@ -785,6 +785,13 @@ summary {
     word-break: keep-all;
     overflow-wrap: anywhere;
   }
+  /* Japanese has no spaces, so keep-all would push only the closing "。" down. */
+  .home-title:lang(ja),
+  .journal-title:lang(ja),
+  .article-title:lang(ja) {
+    word-break: normal;
+    word-break: auto-phrase;
+  }
   .article-byline {
     @apply mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between;
   }

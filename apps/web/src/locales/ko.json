@@ -97,10 +97,13 @@
       "linkRequired": "웹사이트, 앱스토어, 플레이스토어 중 최소 하나의 링크가 필요합니다."
     },
     "featureRequest": {
-      "titleTooShort": "제목은 3자 이상이어야 합니다."
+      "titleTooShort": "제목은 3자 이상이어야 합니다.",
+      "titleTooLong": "제목은 120자까지 입력할 수 있습니다.",
+      "descriptionTooLong": "설명은 5,000자까지 입력할 수 있습니다."
     },
     "comment": {
-      "empty": "댓글 내용을 입력해 주세요."
+      "empty": "댓글 내용을 입력해 주세요.",
+      "tooLong": "댓글은 5,000자까지 입력할 수 있습니다."
     },
     "chat": {
       "apiKeyInvalidFormat": "API 키 형식이 올바르지 않습니다. \"sk-\"로 시작해야 합니다."
@@ -115,7 +118,10 @@
     "conversationCreateFailed": "새 대화를 시작하지 못했습니다. 다시 시도해 주세요.",
     "conversationDeleteFailed": "대화를 삭제하지 못했습니다. 다시 시도해 주세요.",
     "profileSaveFailed": "프로필을 저장하지 못했습니다. 다시 시도해 주세요.",
-    "signOutFailed": "로그아웃하지 못했습니다. 다시 시도해 주세요."
+    "signOutFailed": "로그아웃하지 못했습니다. 다시 시도해 주세요.",
+    "titleTooLong": "제목은 200자까지 입력할 수 있습니다.",
+    "contentTooLong": "본문이 너무 깁니다. 내용을 줄인 뒤 다시 시도해 주세요.",
+    "categoryInvalid": "유효한 카테고리를 선택해 주세요."
   },
   "profile": {
     "title": "프로필",
@@ -305,6 +311,7 @@
     "featureRequests": "기능 요청"
   },
   "featureRequest": {
+    "commentCount": "댓글 {{count}}개",
     "header": {
       "eyebrow": "커뮤니티 / 함께 만들어요",
       "listKicker": "아이디어 / 함께 나누는 이야기",
@@ -650,6 +657,7 @@
     "reload": "새로고침"
   },
   "notifications": {
+    "browserUnsupported": "이 브라우저는 푸시 알림을 지원하지 않습니다",
     "title": "알림",
     "bellAriaLabel": "알림 보기",
     "markAllAsRead": "모두 읽음",
@@ -708,6 +716,8 @@
     "selectOne": "“{{title}}” 선택"
   },
   "meta": {
+    "homeTitle": "크로스플랫폼 코리아 — 한국 크로스플랫폼 개발자 커뮤니티",
+    "homeDescription": "React Native, Flutter, Kotlin Multiplatform, Tauri, Electron 등 크로스플랫폼 개발 소식 · Q&A · 쇼케이스를 공유하는 한국어 개발자 커뮤니티.",
     "title": "크로스플랫폼 코리아",
     "description": "한국 크로스플랫폼 개발자 커뮤니티",
     "keywords": "크로스플랫폼, 개발자, 커뮤니티, React Native, Flutter, PWA, 모바일 개발"
@@ -729,7 +739,7 @@
       "placeholder": "OpenAI API 키를 입력하세요",
       "save": "API 키 저장",
       "missing": "먼저 OpenAI API 키를 설정해주세요",
-      "sessionNotice": "⚠️ API 키는 데이터베이스에 저장되며 보안을 위해 암호화됩니다.",
+      "sessionNotice": "API 키는 계정에 연결되어 서버에 저장됩니다. 사용 한도를 설정한 전용 키를 권장합니다.",
       "configure": "설정"
     },
     "errors": {

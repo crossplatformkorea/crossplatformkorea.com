@@ -37,7 +37,8 @@ export function notificationHref(notification: NotificationTarget): string | nul
   }
 
   if (notification.showcaseId) {
-    return `/showcase/${notification.showcaseId}`;
+    // Community entries open in a dialog on the list; they have no page of their own.
+    return '/showcase?collection=community';
   }
 
   if (notification.featureRequestId) {

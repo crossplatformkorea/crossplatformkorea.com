@@ -103,6 +103,17 @@ export const getChatBody = query({
     ),
   }),
   handler: async (ctx, args) => {
+    // Chats are private: only the conversation's owner may read a stream.
+    const userId = await getAuthUserId(ctx);
+    const message = await ctx.db
+      .query('messages')
+      .withIndex('by_stream', (q) => q.eq('streamId', args.streamId))
+      .first();
+    const conversation = message ? await ctx.db.get(message.conversationId) : null;
+    if (!userId || conversation?.userId !== userId) {
+      return { text: "", status: "error" as const };
+    }
+
     try {
       const result = await persistentTextStreaming.getStreamBody(ctx, args.streamId as StreamId);
       return result;
@@ -204,7 +215,7 @@ export const getMessageByStreamId = internalQuery({
   handler: async (ctx, args) => {
     return await ctx.db
       .query('messages')
-      .filter((q) => q.eq(q.field('streamId'), args.streamId))
+      .withIndex('by_stream', (q) => q.eq('streamId', args.streamId))
       .first();
   },
 });

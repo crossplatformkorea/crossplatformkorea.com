@@ -1,6 +1,5 @@
 import React, { CSSProperties } from "react";
-import { useEffect } from "react";
-import { useMediaQuery } from "react-responsive";
+import { useEffect, useRef } from "react";
 
 export default function AdFit({
   className = "adfit",
@@ -15,6 +14,10 @@ export default function AdFit({
   width: number;
   height: number;
 }): JSX.Element {
+  // A ref, not the class name: the page is built with the desktop slot, and React
+  // keeps that class when it takes over on a phone.
+  const slot = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     const timeout = setTimeout(() => {
       let ins = document.createElement("ins");
@@ -29,8 +32,7 @@ export default function AdFit({
       ins.setAttribute("data-ad-width", width.toString());
       ins.setAttribute("data-ad-height", height.toString());
       ins.setAttribute("data-ad-unit", unit.toString());
-      document.querySelector(`.${className}`).appendChild(ins);
-      document.querySelector(`.${className}`).appendChild(scr);
+      slot.current?.append(ins, scr);
     }, 100);
 
     return () => {
@@ -40,7 +42,7 @@ export default function AdFit({
 
   return (
     <div style={style}>
-      <div className={className}></div>
+      <div ref={slot} className={className}></div>
     </div>
   );
 }

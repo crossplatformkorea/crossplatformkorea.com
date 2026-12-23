@@ -1,5 +1,5 @@
-import { v } from 'convex/values';
-import { mutation, internalMutation } from '../_generated/server';
+import { ConvexError, v } from 'convex/values';
+import { mutation, internalMutation, type MutationCtx } from '../_generated/server';
 import { getAuthUserId } from '@convex-dev/auth/server';
 import {
   getNotificationMessages,
@@ -7,64 +7,50 @@ import {
   type NotificationMessageParams,
   getNotificationTypeValidator,
 } from '../utils';
-import { Id } from '../_generated/dataModel';
-import { GenericMutationCtx } from 'convex/server';
+import { Doc, Id } from '../_generated/dataModel';
+import { ErrorCode } from '../constants';
 
-// 이미 존재하는 알림인지 확인하는 내부 헬퍼 함수
-async function checkIfNotificationExists(
-  ctx: GenericMutationCtx<any>,
+const LIKE_TYPES: ReadonlySet<string> = new Set<NotificationType>([
+  'LIKE_ON_POST',
+  'LIKE_ON_COMMENT',
+  'LIKE_ON_SHOWCASE',
+]);
+
+/**
+ * Liking, unliking and liking again should refresh one notification, not add a
+ * second. Only the recipient's own rows are read: a like must not get slower as
+ * the whole community's notifications grow.
+ */
+async function findLikeNotification(
+  ctx: MutationCtx,
   args: {
-    userId: string | Id<'users'>;
+    userId: Id<'users'>;
     type: NotificationType;
-    triggeredById: string | Id<'users'>;
-    postId?: string | Id<'posts'>;
-    commentId?: string | Id<'comments'>;
-    showcaseId?: string | Id<'showcases'>;
+    triggeredById: Id<'users'>;
+    postId?: Id<'posts'>;
+    commentId?: Id<'comments'>;
+    showcaseId?: Id<'showcases'>;
   },
-) {
-  // 좋아요 관련 알림인지 확인
-  const isLikeNotification = ['LIKE_ON_POST', 'LIKE_ON_COMMENT', 'LIKE_ON_SHOWCASE'].includes(
-    args.type,
-  );
+): Promise<Doc<'notifications'> | null> {
+  if (!LIKE_TYPES.has(args.type)) return null;
 
-  // 좋아요 관련 알림이 아니면 항상 새로 생성 (중복 체크 안함)
-  if (!isLikeNotification) {
-    return false;
-  }
-
-  // 기존 알림 찾기 - 수정된 필터 방식
-  const existingNotifications = await ctx.db
+  return await ctx.db
     .query('notifications')
-    .filter((q) => {
-      // 기본 조건: userId, type, triggeredById는 항상 확인
-      const conditions = [
-        q.eq(q.field('userId'), args.userId),
-        q.eq(q.field('type'), args.type),
+    .withIndex('by_userId_postId_type_commentId', (q) =>
+      q
+        .eq('userId', args.userId)
+        .eq('postId', args.postId)
+        .eq('type', args.type)
+        .eq('commentId', args.commentId),
+    )
+    .filter((q) =>
+      q.and(
         q.eq(q.field('triggeredById'), args.triggeredById),
-      ];
-
-      // 추가 필터 조건: 관련 항목 ID
-      if (args.postId) {
-        conditions.push(q.eq(q.field('postId'), args.postId));
-      }
-      if (args.commentId) {
-        conditions.push(q.eq(q.field('commentId'), args.commentId));
-      }
-      if (args.showcaseId) {
-        conditions.push(q.eq(q.field('showcaseId'), args.showcaseId));
-      }
-
-      // 모든 조건을 AND로 결합
-      if (conditions.length === 1) {
-        return conditions[0];
-      }
-
-      // 여러 조건을 q.and()로 결합
-      return q.and(...conditions);
-    })
-    .collect();
-
-  return existingNotifications.length > 0;
+        q.eq(q.field('showcaseId'), args.showcaseId),
+      ),
+    )
+    .order('desc')
+    .first();
 }
 
 // 알림 생성 (내부 함수) - 다국어 지원
@@ -93,47 +79,13 @@ export const createNotification = internalMutation({
       throw new Error('Cannot create notification for self');
     }
 
-    // 동일한 알림이 이미 존재하는지 확인 (좋아요 알림 중복 방지)
-    const exists = await checkIfNotificationExists(ctx, {
-      userId: args.userId,
-      type: args.type as NotificationType,
-      triggeredById: args.triggeredById,
-      postId: args.postId,
-      commentId: args.commentId,
-      showcaseId: args.showcaseId,
-    });
-
-    // 이미 동일한 알림이 있으면 가장 최근 알림 ID 반환
-    if (exists) {
-      const existingNotification = await ctx.db
-        .query('notifications')
-        .filter((q) => {
-          // 기본 조건들
-          const conditions = [
-            q.eq(q.field('userId'), args.userId),
-            q.eq(q.field('type'), args.type),
-            q.eq(q.field('triggeredById'), args.triggeredById),
-          ];
-
-          // 추가 조건들
-          if (args.postId) conditions.push(q.eq(q.field('postId'), args.postId));
-          if (args.commentId) conditions.push(q.eq(q.field('commentId'), args.commentId));
-          if (args.showcaseId) conditions.push(q.eq(q.field('showcaseId'), args.showcaseId));
-
-          // 모든 조건을 AND로 결합
-          return q.and(...conditions);
-        })
-        .order('desc')
-        .first();
-
-      if (existingNotification) {
-        await ctx.db.patch(existingNotification._id, {
-          isRead: false,
-          updatedAt: Date.now(), // 현재 시간으로 업데이트 시간 갱신
-        });
-
-        return existingNotification._id;
-      }
+    const existing = await findLikeNotification(ctx, args);
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        isRead: false,
+        updatedAt: Date.now(), // 현재 시간으로 업데이트 시간 갱신
+      });
+      return existing._id;
     }
 
     // 다국어 메시지 생성
@@ -256,6 +208,14 @@ export const deleteNotification = mutation({
   },
 });
 
+function isPushEndpoint(endpoint: string): boolean {
+  try {
+    return new URL(endpoint).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 // 푸시 구독 저장
 export const subscribeToPush = mutation({
   args: {
@@ -271,11 +231,32 @@ export const subscribeToPush = mutation({
       throw new Error('Authentication required');
     }
 
+    // The server posts to this address, so accept only what a browser's push
+    // service hands out: an https URL.
+    if (!isPushEndpoint(args.endpoint)) {
+      throw new ConvexError(ErrorCode.GENERAL_ERROR);
+    }
+
+    // An endpoint identifies one browser. When a second account signs in there,
+    // stop delivering the first account's notifications to that screen.
+    const sameBrowser = await ctx.db
+      .query('pushSubscriptions')
+      .withIndex('by_endpoint', (q) => q.eq('endpoint', args.endpoint))
+      .collect();
+    for (const subscription of sameBrowser) {
+      if (subscription.userId !== userId && subscription.isActive) {
+        await ctx.db.patch(subscription._id, {
+          isActive: false,
+          updatedAt: new Date().toISOString(),
+        });
+      }
+    }
+
     // 기존 구독이 있는지 확인
     const existingSubscription = await ctx.db
       .query('pushSubscriptions')
       .withIndex('by_userId_endpoint', (q) => q.eq('userId', userId).eq('endpoint', args.endpoint))
-      .unique();
+      .first();
 
     if (existingSubscription) {
       // 기존 구독 업데이트
@@ -340,12 +321,15 @@ export const deactivateSubscription = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const subscription = await ctx.db
+    // Several accounts may have used the same browser, so there can be more
+    // than one row per endpoint.
+    const subscriptions = await ctx.db
       .query('pushSubscriptions')
       .withIndex('by_endpoint', (q) => q.eq('endpoint', args.endpoint))
-      .unique();
+      .collect();
 
-    if (subscription) {
+    for (const subscription of subscriptions) {
+      if (!subscription.isActive) continue;
       await ctx.db.patch(subscription._id, {
         isActive: false,
         updatedAt: new Date().toISOString(),
@@ -364,19 +348,34 @@ export const deleteNotificationsByEntity = internalMutation({
   },
   returns: v.number(),
   handler: async (ctx, args) => {
-    // 해당 엔티티와 관련된 모든 알림 찾기
-    const associatedNotifications = await ctx.db
-      .query('notifications')
-      .filter((q) => q.eq(q.field(args.entityType), args.entityId))
-      .collect();
+    const associatedNotifications = await notificationsForEntity(ctx, args);
 
-    // 모든 알림 삭제
-    let deletedCount = 0;
     for (const notification of associatedNotifications) {
       await ctx.db.delete(notification._id);
-      deletedCount++;
     }
 
-    return deletedCount;
+    return associatedNotifications.length;
   },
 });
+
+/** Reads only the entity's own notifications; deleting a comment must not scan everyone's. */
+async function notificationsForEntity(
+  ctx: MutationCtx,
+  args: { entityType: 'postId' | 'commentId' | 'showcaseId'; entityId: string },
+): Promise<Doc<'notifications'>[]> {
+  const notifications = ctx.db.query('notifications');
+  switch (args.entityType) {
+    case 'postId':
+      return await notifications
+        .withIndex('by_post', (q) => q.eq('postId', args.entityId as Id<'posts'>))
+        .collect();
+    case 'commentId':
+      return await notifications
+        .withIndex('by_comment', (q) => q.eq('commentId', args.entityId as Id<'comments'>))
+        .collect();
+    case 'showcaseId':
+      return await notifications
+        .withIndex('by_showcase', (q) => q.eq('showcaseId', args.entityId as Id<'showcases'>))
+        .collect();
+  }
+}
