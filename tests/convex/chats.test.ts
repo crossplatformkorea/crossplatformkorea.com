@@ -1,6 +1,7 @@
 import { Glob } from 'bun';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import path from 'node:path';
+import { chatReplies } from '../../convex/chats/replies';
 import { api, components, internal } from '../../convex/_generated/api';
 import { decryptApiKey, encryptApiKey } from '../../convex/chats/apiKeyCrypto';
 import { addMember, createBackend, type Backend } from './setup';
@@ -160,7 +161,14 @@ describe('the chat stream endpoint', () => {
 
   test('ends a message whose stream timed out', async () => {
     const t = await createChatBackend();
-    const { as } = await addMember(t, 'Ada');
+    const { userId, as } = await addMember(t, 'Ada');
+    await t.run(async (ctx) => {
+      const profile = await ctx.db
+        .query('userProfiles')
+        .withIndex('by_user', (q) => q.eq('userId', userId))
+        .unique();
+      await ctx.db.patch(profile!._id, { locale: 'ja' });
+    });
     const { conversationId, streamId } = await ask(as);
     await t.mutation(components.persistentTextStreaming.lib.setStreamStatus, {
       streamId,
@@ -169,7 +177,7 @@ describe('the chat stream endpoint', () => {
     expect((await start(as, streamId)).status).toBe(409);
     const messages = await as.query(api.chats.query.getMessages, { conversationId });
     expect(messages.at(-1)?.isStreaming).toBe(false);
-    expect(messages.at(-1)?.content).not.toBe('');
+    expect(messages.at(-1)?.content).toBe(chatReplies('ja').interrupted);
   });
 
   test('asks for the key again when it cannot be read', async () => {

@@ -19,6 +19,11 @@ if (vapidDetails.publicKey && vapidDetails.privateKey) {
 }
 
 // 특정 사용자에게 푸시 알림 전송
+// How long a push service keeps a message for a browser that is offline. The
+// library's default is four weeks, long enough to appear after its member has
+// signed out. The notification itself stays in the app either way.
+const PUSH_TTL_SECONDS = 60 * 60;
+
 export const sendPushNotification = internalAction({
   args: {
     userId: v.id('users'),
@@ -70,7 +75,7 @@ export const sendPushNotification = internalAction({
             },
           };
 
-          return webpush.sendNotification(pushSubscription, payload);
+          return webpush.sendNotification(pushSubscription, payload, { TTL: PUSH_TTL_SECONDS });
         }),
       );
 

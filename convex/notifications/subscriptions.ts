@@ -17,11 +17,12 @@ export async function liveSubscriptions(
   ctx: QueryCtx,
   userId: Id<'users'>,
 ): Promise<Doc<'pushSubscriptions'>[]> {
-  const active = await ctx.db
+  // A member has only a few browsers, so read them all and pick.
+  const all = await ctx.db
     .query('pushSubscriptions')
     .withIndex('by_userId', (q) => q.eq('userId', userId))
-    .filter((q) => q.eq(q.field('isActive'), true))
     .collect();
+  const active = all.filter(({ isActive }) => isActive);
   const live = await Promise.all(
     active.map(async ({ sessionId }) => {
       const session = sessionId && (await ctx.db.get(sessionId));

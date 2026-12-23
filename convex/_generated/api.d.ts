@@ -16,6 +16,7 @@ import type * as chats_apiKeyCrypto from "../chats/apiKeyCrypto.js";
 import type * as chats_migrations from "../chats/migrations.js";
 import type * as chats_mutation from "../chats/mutation.js";
 import type * as chats_query from "../chats/query.js";
+import type * as chats_replies from "../chats/replies.js";
 import type * as comments_mutation from "../comments/mutation.js";
 import type * as comments_query from "../comments/query.js";
 import type * as constants from "../constants.js";
@@ -66,6 +67,7 @@ declare const fullApi: ApiFromModules<{
   "chats/migrations": typeof chats_migrations;
   "chats/mutation": typeof chats_mutation;
   "chats/query": typeof chats_query;
+  "chats/replies": typeof chats_replies;
   "comments/mutation": typeof comments_mutation;
   "comments/query": typeof comments_query;
   constants: typeof constants;

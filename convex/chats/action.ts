@@ -5,6 +5,7 @@ import { PersistentTextStreaming, StreamId } from '@convex-dev/persistent-text-s
 import { components } from '../_generated/api';
 import { readChatDeltas } from '../utils';
 import { decryptApiKey } from './apiKeyCrypto';
+import { chatReplies } from './replies';
 
 const persistentTextStreaming = new PersistentTextStreaming(components.persistentTextStreaming);
 
@@ -42,6 +43,8 @@ export const chatStream = httpAction(async (ctx, request) => {
   if (!(await ctx.runQuery(internal.chats.query.ownsStream, { streamId, userId }))) {
     return refuse(404, 'Stream not found');
   }
+  const replies = chatReplies(await ctx.runQuery(internal.chats.query.getLocale, { userId }));
+
   // The component answers a second start with a 205 that Convex cannot build.
   // On any refusal the page falls back to the saved text.
   const saved = await persistentTextStreaming.getStreamBody(ctx, streamId as StreamId);
@@ -51,7 +54,7 @@ export const chatStream = httpAction(async (ctx, request) => {
       // out, so do not leave its message waiting for an answer.
       await ctx.runMutation(internal.chats.mutation.finishStream, {
         streamId,
-        finalContent: saved.text || '답변이 중단되었습니다. 메시지를 다시 보내 주세요.',
+        finalContent: saved.text || replies.interrupted,
       });
     }
     return refuse(409, 'Stream already started');
@@ -137,7 +140,7 @@ export const chatStream = httpAction(async (ctx, request) => {
       const latestUserMessage = userMessages[userMessages.length - 1];
 
       if (!latestUserMessage) {
-        const defaultResponse = '안녕하세요! 무엇을 도와드릴까요?';
+        const defaultResponse = replies.greeting;
         for (let i = 0; i < defaultResponse.length; i++) {
           await safeChunkAppender(defaultResponse[i]);
           await new Promise((resolve) => setTimeout(resolve, 50));
@@ -151,7 +154,7 @@ export const chatStream = httpAction(async (ctx, request) => {
         userId: conversation.userId,
       });
       if (!apiKeyDoc) {
-        const errorMsg = 'OpenAI API key not found. Please configure your API key.';
+        const errorMsg = replies.missingKey;
         await safeChunkAppender(errorMsg);
         await markStreamCompleted(message._id, errorMsg);
         return;
@@ -159,7 +162,7 @@ export const chatStream = httpAction(async (ctx, request) => {
 
       const openaiApiKey = await decryptApiKey(apiKeyDoc.encryptedKey, conversation.userId);
       if (!openaiApiKey?.startsWith('sk-')) {
-        const errorMsg = 'Your OpenAI API key could not be read. Please enter it again.';
+        const errorMsg = replies.unreadableKey;
         await safeChunkAppender(errorMsg);
         await markStreamCompleted(message._id, errorMsg);
         return;
@@ -227,19 +230,19 @@ export const chatStream = httpAction(async (ctx, request) => {
         if (hasContent && fullContent) {
           await markStreamCompleted(message._id, fullContent);
         } else if (!hasContent) {
-          const fallbackMsg = '죄송합니다. 응답을 생성할 수 없었습니다.';
+          const fallbackMsg = replies.empty;
           await safeChunkAppender(fallbackMsg);
           await markStreamCompleted(message._id, fallbackMsg);
         }
       } catch (openaiError) {
         console.error('OpenAI streaming error:', openaiError);
-        const errorMessage = 'OpenAI API 호출 중 오류가 발생했습니다.';
+        const errorMessage = replies.openaiError;
         await safeChunkAppender(errorMessage);
         await markStreamCompleted(message._id, errorMessage);
       }
     } catch (error) {
       console.error('Chat generation error:', error);
-      const errorMessage = '죄송합니다. 응답 중 오류가 발생했습니다.';
+      const errorMessage = replies.failed;
 
       try {
         await safeChunkAppender(errorMessage);

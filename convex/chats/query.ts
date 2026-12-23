@@ -1,4 +1,5 @@
 import { v } from 'convex/values';
+import { isSupportedLocale, localeValidator } from '../validators';
 import { query, internalQuery, type QueryCtx } from '../_generated/server';
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { PersistentTextStreaming, StreamId } from "@convex-dev/persistent-text-streaming";
@@ -202,6 +203,19 @@ export const ownsStream = internalQuery({
   args: { streamId: v.string(), userId: v.id('users') },
   returns: v.boolean(),
   handler: async (ctx, args) => await isStreamOwner(ctx, args.streamId, args.userId),
+});
+
+/** The language the member chose for the site. */
+export const getLocale = internalQuery({
+  args: { userId: v.id('users') },
+  returns: localeValidator,
+  handler: async (ctx, args) => {
+    const profile = await ctx.db
+      .query('userProfiles')
+      .withIndex('by_user', (q) => q.eq('userId', args.userId))
+      .first();
+    return isSupportedLocale(profile?.locale) ? profile.locale : 'en';
+  },
 });
 
 export const getMessageByStreamId = internalQuery({

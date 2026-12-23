@@ -98,7 +98,7 @@ export function ApiKeyDialog({
           <div className="flex justify-end gap-2">
             {hasApiKey && (
               <Button
-                variant="ghost"
+                variant="destructive"
                 onClick={() => void handleDelete()}
                 disabled={isLoading}
                 className="mr-auto"

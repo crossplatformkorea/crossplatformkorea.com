@@ -314,7 +314,8 @@ export const subscribeToPush = mutation({
 
 /**
  * Resume push on a browser the member subscribed and then signed in to again.
- * Does nothing where they never subscribed or have turned push off.
+ * Does nothing where they never subscribed, have turned push off, or another
+ * member has since subscribed the same browser.
  */
 export const resumePush = mutation({
   args: { endpoint: v.string() },
@@ -327,7 +328,7 @@ export const resumePush = mutation({
     const subscription = await ctx.db
       .query('pushSubscriptions')
       .withIndex('by_userId_endpoint', (q) => q.eq('userId', userId).eq('endpoint', args.endpoint))
-      .first();
+      .unique();
     if (subscription?.isActive && subscription.sessionId !== sessionId) {
       await ctx.db.patch(subscription._id, { sessionId });
     }
