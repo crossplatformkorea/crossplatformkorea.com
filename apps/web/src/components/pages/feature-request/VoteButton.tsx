@@ -45,7 +45,11 @@ export default function VoteButton({
       aria-label={`${signedIn ? t('featureRequest.voteAriaLabel') : t('featureRequest.signInToVote')} · ${votes}`}
       title={signedIn ? undefined : t('featureRequest.signInToVote')}
       aria-busy={pending}
-      className={cn('roadmap-vote', voted && 'border-foreground/40 bg-muted/70 text-foreground')}
+      className={cn(
+        'roadmap-vote',
+        voted &&
+          'border-foreground/40 bg-muted/70 text-foreground hover:border-foreground/35 hover:bg-muted/60',
+      )}
     >
       {content}
     </button>
