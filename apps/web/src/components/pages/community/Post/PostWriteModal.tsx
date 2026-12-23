@@ -766,7 +766,7 @@ export default function PostWriteModal({
         'transition-all duration-300 ease-out',
         // Background & Blur Effects
         isOpen && !isClosing
-          ? 'opacity-100 bg-black/60 backdrop-blur-sm'
+          ? 'opacity-100 bg-black/60 backdrop-blur-xs'
           : 'opacity-0 bg-black/0 backdrop-blur-none',
         // Interactive States
         !isOpen && !isClosing && 'pointer-events-none',
@@ -779,7 +779,7 @@ export default function PostWriteModal({
           'flex flex-col overflow-hidden mx-auto',
           isFullscreen ? 'w-full h-full' : 'w-[98%] max-w-7xl max-h-[85vh]',
           // Background & Visual Effects
-          'bg-background outline-none',
+          'bg-background outline-hidden',
           'shadow-[0_10px_40px_-15px_rgba(0,0,0,0.3)]',
           'dark:shadow-[0_10px_40px_rgba(0,0,0,0.5)] dark:border dark:border-gray-700/80',
           // Border Radius
@@ -832,7 +832,7 @@ export default function PostWriteModal({
                     onClick={() => setShowThumbnailMenu(!showThumbnailMenu)}
                     className={cn(
                       'absolute -top-1 -right-1 w-5 h-5 rounded-full',
-                      'bg-background border border-border shadow-sm',
+                      'bg-background border border-border shadow-xs',
                       'flex items-center justify-center',
                       'hover:bg-muted transition-colors',
                     )}
@@ -1039,7 +1039,7 @@ export default function PostWriteModal({
                   // Visual & Borders
                   'border border-border rounded-md',
                   // Focus States
-                  'focus:outline-none focus:ring-1 focus:ring-primary/40', // Use ring-1 for thinner border
+                  'focus:outline-hidden focus:ring-1 focus:ring-primary/40', // Use ring-1 for thinner border
                   // Theme Support
                   'dark:bg-gray-800 dark:text-gray-100 dark:border-gray-700',
                 )}
@@ -1068,7 +1068,7 @@ export default function PostWriteModal({
                     // Visual & Borders
                     'border border-border rounded-md',
                     // Focus States
-                    'focus:outline-none focus:ring-1 focus:ring-primary/40',
+                    'focus:outline-hidden focus:ring-1 focus:ring-primary/40',
                     // Theme Support
                     'dark:bg-gray-800 dark:text-gray-100 dark:border-gray-700',
                   )}
@@ -1097,7 +1097,7 @@ export default function PostWriteModal({
                 className={cn(
                   'w-full px-3 py-2',
                   'border border-border rounded-md',
-                  'focus:outline-none focus:ring-1 focus:ring-primary/40',
+                  'focus:outline-hidden focus:ring-1 focus:ring-primary/40',
                   'dark:bg-gray-800 dark:text-gray-100 dark:border-gray-700',
                 )}
               />
@@ -1114,7 +1114,7 @@ export default function PostWriteModal({
                 className={cn(
                   'w-full px-3 py-2',
                   'border border-border rounded-md',
-                  'focus:outline-none focus:ring-1 focus:ring-primary/40',
+                  'focus:outline-hidden focus:ring-1 focus:ring-primary/40',
                   'dark:bg-gray-800 dark:text-gray-100 dark:border-gray-700',
                 )}
               />
@@ -1154,7 +1154,7 @@ export default function PostWriteModal({
                     // Background & Borders
                     'bg-background border-b',
                     // Overflow & Visual Effects
-                    'overflow-x-auto shadow-sm',
+                    'overflow-x-auto shadow-xs',
                   )}
                 >
                   <Button
@@ -1163,7 +1163,7 @@ export default function PostWriteModal({
                     onClick={() => handleFormatting('bold')}
                     className={cn(
                       // Layout
-                      'flex-shrink-0',
+                      'shrink-0',
                     )}
                     title={t('postWrite.bold')}
                   >
@@ -1175,7 +1175,7 @@ export default function PostWriteModal({
                     onClick={() => handleFormatting('italic')}
                     className={cn(
                       // Layout
-                      'flex-shrink-0',
+                      'shrink-0',
                     )}
                     title={t('postWrite.italic')}
                   >
@@ -1187,7 +1187,7 @@ export default function PostWriteModal({
                     onClick={() => handleFormatting('link')}
                     className={cn(
                       // Layout
-                      'flex-shrink-0',
+                      'shrink-0',
                     )}
                     title={t('postWrite.link')}
                   >
@@ -1199,7 +1199,7 @@ export default function PostWriteModal({
                     onClick={() => document.getElementById('image-upload')?.click()}
                     className={cn(
                       // Layout
-                      'flex-shrink-0',
+                      'shrink-0',
                     )}
                     title={t('postWrite.image')}
                     disabled={isUploading}
@@ -1216,7 +1216,7 @@ export default function PostWriteModal({
                     onClick={() => handleFormatting('list')}
                     className={cn(
                       // Layout
-                      'flex-shrink-0',
+                      'shrink-0',
                     )}
                     title={t('postWrite.bulletList')}
                   >
@@ -1228,7 +1228,7 @@ export default function PostWriteModal({
                     onClick={() => handleFormatting('ordered-list')}
                     className={cn(
                       // Layout
-                      'flex-shrink-0',
+                      'shrink-0',
                     )}
                     title={t('postWrite.numberedList')}
                   >
@@ -1269,7 +1269,7 @@ export default function PostWriteModal({
                       // Layout & Sizing
                       'flex-1 w-full p-4',
                       // Border & Focus
-                      'border-0 focus:outline-none resize-none',
+                      'border-0 focus:outline-hidden resize-none',
                       // Overflow & Scrolling
                       'overflow-y-auto',
                       // Theme Support
@@ -1290,7 +1290,7 @@ export default function PostWriteModal({
                 <div
                   className={cn(
                     // Typography & Styling
-                    'prose prose-sm max-w-none text-sm break-words',
+                    'prose prose-sm max-w-none text-sm wrap-break-word',
                     // Theme Support
                     'dark:prose-invert',
                   )}
@@ -1353,14 +1353,14 @@ export default function PostWriteModal({
                   // Background & Borders
                   'bg-background border-b',
                   // Overflow & Visual Effects
-                  'overflow-x-auto shadow-sm',
+                  'overflow-x-auto shadow-xs',
                 )}
               >
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => handleFormatting('bold')}
-                  className="flex-shrink-0"
+                  className="shrink-0"
                   title={t('postWrite.bold')}
                 >
                   <Bold size={16} />
@@ -1369,7 +1369,7 @@ export default function PostWriteModal({
                   variant="ghost"
                   size="sm"
                   onClick={() => handleFormatting('italic')}
-                  className="flex-shrink-0"
+                  className="shrink-0"
                   title={t('postWrite.italic')}
                 >
                   <Italic size={16} />
@@ -1378,7 +1378,7 @@ export default function PostWriteModal({
                   variant="ghost"
                   size="sm"
                   onClick={() => handleFormatting('link')}
-                  className="flex-shrink-0"
+                  className="shrink-0"
                   title={t('postWrite.link')}
                 >
                   <Link size={16} />
@@ -1387,7 +1387,7 @@ export default function PostWriteModal({
                   variant="ghost"
                   size="sm"
                   onClick={() => document.getElementById('image-upload-desktop')?.click()}
-                  className="flex-shrink-0"
+                  className="shrink-0"
                   title={t('postWrite.image')}
                   disabled={isUploading}
                 >
@@ -1401,7 +1401,7 @@ export default function PostWriteModal({
                   variant="ghost"
                   size="sm"
                   onClick={() => handleFormatting('list')}
-                  className="flex-shrink-0"
+                  className="shrink-0"
                   title={t('postWrite.bulletList')}
                 >
                   <List size={16} />
@@ -1410,7 +1410,7 @@ export default function PostWriteModal({
                   variant="ghost"
                   size="sm"
                   onClick={() => handleFormatting('ordered-list')}
-                  className="flex-shrink-0"
+                  className="shrink-0"
                   title={t('postWrite.numberedList')}
                 >
                   <ListOrdered size={16} />
@@ -1453,7 +1453,7 @@ export default function PostWriteModal({
                     contentLineCount >= 12 ? 'pt-12' : 'pt-4',
                     'px-4 pb-4',
                     // Border & Focus
-                    'border-0 focus:outline-none resize-none',
+                    'border-0 focus:outline-hidden resize-none',
                     // Theme Support
                     'dark:bg-gray-800 dark:text-gray-100',
                   )}
@@ -1627,7 +1627,7 @@ export default function PostWriteModal({
                   // Visual & Borders
                   'border border-border rounded-md',
                   // Focus States
-                  'focus:outline-none focus:ring-2 focus:ring-primary/30',
+                  'focus:outline-hidden focus:ring-2 focus:ring-primary/30',
                   // Theme Support
                   'dark:bg-gray-800 dark:text-gray-100 dark:border-gray-700',
                 )}

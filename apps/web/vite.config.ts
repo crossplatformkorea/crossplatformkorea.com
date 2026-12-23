@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import { sitemapPlugin } from './vite-plugin-sitemap';
-import { rssPlugin } from './vite-plugin-rss';
+import { sitemapPlugin } from './vite-plugin-sitemap.ts';
+import { rssPlugin } from './vite-plugin-rss.ts';
 
 // Vendor code in its own files, so returning visitors only download application
 // code again after a deploy.
@@ -31,6 +32,7 @@ export default defineConfig({
   envDir: '../..',
   plugins: [
     react(),
+    tailwindcss(),
     sitemapPlugin({
       hostname: 'https://crossplatformkorea.com',
     }),
@@ -46,8 +48,8 @@ export default defineConfig({
     // The docs app is in the same workspace, and two copies of React break hooks.
     dedupe: ['react', 'react-dom'],
     alias: {
-      '@': path.resolve(__dirname, './src'),
-      '@convex': path.resolve(__dirname, '../../convex'),
+      '@': path.resolve(import.meta.dirname, './src'),
+      '@convex': path.resolve(import.meta.dirname, '../../convex'),
     },
   },
   build: {

@@ -67,7 +67,7 @@ export default function SummaryPostItem({
             alt=""
             loading="lazy"
             onError={() => setFailedThumbnail(post.thumbnail || null)}
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03] motion-reduce:transform-none"
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03] motion-reduce:scale-none"
           />
         </div>
       )}
@@ -82,7 +82,7 @@ export default function SummaryPostItem({
           </time>
         </div>
 
-        <h3 className="mt-5 line-clamp-2 text-lg font-bold leading-snug tracking-[-0.025em]">
+        <h3 className="mt-5 line-clamp-2 text-lg font-bold leading-snug tracking-tight">
           {post.title}
         </h3>
         <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted-foreground">{preview}</p>

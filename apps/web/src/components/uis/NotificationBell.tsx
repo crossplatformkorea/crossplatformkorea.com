@@ -207,7 +207,7 @@ export default function NotificationBell() {
                         </div>
                       </div>
                       {!notification.isRead && (
-                        <span className="w-2 h-2 bg-primary rounded-full flex-shrink-0 mt-1">
+                        <span className="w-2 h-2 bg-primary rounded-full shrink-0 mt-1">
                           <span className="sr-only">{t('notifications.unread')}</span>
                         </span>
                       )}

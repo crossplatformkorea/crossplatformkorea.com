@@ -70,7 +70,7 @@ const Posts = memo(function PostsPage() {
         <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0 max-w-2xl">
             <TypingHeading className="journal-title">{title}</TypingHeading>
-            <p className="mt-5 max-w-2xl text-sm leading-7 text-muted-foreground sm:text-base">
+            <p className="mt-5 max-w-2xl text-sm leading-7 text-muted-foreground sm:text-base sm:leading-6">
               {description}
             </p>
           </div>

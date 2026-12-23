@@ -119,7 +119,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     <div className="flex flex-col h-full">
       <a
         href="#main-content"
-        className="fixed left-4 top-3 z-[100] -translate-y-20 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground focus:translate-y-0"
+        className="fixed left-4 top-3 z-100 -translate-y-20 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground focus:translate-y-0"
       >
         {t('navigation.skip')}
       </a>
@@ -154,7 +154,7 @@ export function AppLayout({ children }: AppLayoutProps) {
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex min-w-0 flex-1 flex-col h-full overflow-hidden outline-none"
+          className="flex min-w-0 flex-1 flex-col h-full overflow-hidden outline-hidden"
         >
           {children}
         </main>

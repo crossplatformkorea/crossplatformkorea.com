@@ -20,7 +20,7 @@ export default function CommunityPageHeader({
       <div className="mt-5 grid gap-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
         <div className="min-w-0">
           <TypingHeading className="journal-title">{title}</TypingHeading>
-          <p className="mt-5 max-w-2xl text-sm leading-7 text-muted-foreground sm:text-base">
+          <p className="mt-5 max-w-2xl text-sm leading-7 text-muted-foreground sm:text-base sm:leading-6">
             {description}
           </p>
         </div>

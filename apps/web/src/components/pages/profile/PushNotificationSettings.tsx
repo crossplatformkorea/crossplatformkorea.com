@@ -35,7 +35,7 @@ function ProductionUI({ className, state, handlers }: UIProps) {
 
   if (!isSupported) {
     return (
-      <div className={cn('bg-card rounded-xl border border-border/50 shadow-sm p-6', className)}>
+      <div className={cn('bg-card rounded-xl border border-border/50 shadow-xs p-6', className)}>
         <div className="flex items-center gap-3 mb-3">
           <div className="p-2 bg-muted/50 rounded-lg">
             <BellOff className="w-5 h-5 text-muted-foreground" />
@@ -55,7 +55,7 @@ function ProductionUI({ className, state, handlers }: UIProps) {
   }
 
   return (
-    <div className={cn('bg-card rounded-xl border border-border/50 shadow-sm p-6', className)}>
+    <div className={cn('bg-card rounded-xl border border-border/50 shadow-xs p-6', className)}>
       <div className="flex items-center gap-3 mb-4">
         <div className="p-2 bg-primary/10 rounded-lg">
           <Bell className="w-5 h-5 text-primary" />
@@ -71,13 +71,13 @@ function ProductionUI({ className, state, handlers }: UIProps) {
         <div className="mb-4 space-y-2">
           {error && (
             <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 border border-destructive/20">
-              <XCircle className="w-4 h-4 text-destructive flex-shrink-0" />
+              <XCircle className="w-4 h-4 text-destructive shrink-0" />
               <p className="text-sm text-destructive">{error}</p>
             </div>
           )}
           {successMessage && (
             <div className="flex items-center gap-2 p-3 rounded-lg bg-green-500/10 border border-green-500/20">
-              <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0" />
+              <CheckCircle className="w-4 h-4 text-green-600 shrink-0" />
               <p className="text-sm text-green-700 dark:text-green-400">{successMessage}</p>
             </div>
           )}
@@ -191,7 +191,7 @@ function DevelopmentUI({ className, state, handlers }: UIProps) {
 
   if (!isSupported) {
     return (
-      <div className={cn('bg-card rounded-xl border border-border/50 shadow-sm p-6', className)}>
+      <div className={cn('bg-card rounded-xl border border-border/50 shadow-xs p-6', className)}>
         {/* DEV Mode Badge */}
         <div className="flex items-center gap-2 mb-4">
           <div className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400">
@@ -219,7 +219,7 @@ function DevelopmentUI({ className, state, handlers }: UIProps) {
   }
 
   return (
-    <div className={cn('bg-card rounded-xl border border-border/50 shadow-sm p-6 space-y-6', className)}>
+    <div className={cn('bg-card rounded-xl border border-border/50 shadow-xs p-6 space-y-6', className)}>
       {/* DEV Mode Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -242,13 +242,13 @@ function DevelopmentUI({ className, state, handlers }: UIProps) {
         <div className="space-y-2">
           {error && (
             <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 border border-destructive/20">
-              <XCircle className="w-4 h-4 text-destructive flex-shrink-0" />
+              <XCircle className="w-4 h-4 text-destructive shrink-0" />
               <p className="text-sm text-destructive">{error}</p>
             </div>
           )}
           {successMessage && (
             <div className="flex items-center gap-2 p-3 rounded-lg bg-green-500/10 border border-green-500/20">
-              <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0" />
+              <CheckCircle className="w-4 h-4 text-green-600 shrink-0" />
               <p className="text-sm text-green-700 dark:text-green-400">{successMessage}</p>
             </div>
           )}

@@ -43,7 +43,7 @@ Cross-Platform Korea는 그 경험을 한곳에 모아 생태계를 가로질러
 
 | 영역 | 사용 기술 |
 | --- | --- |
-| 웹 | React 19, Vite 6, TypeScript, Tailwind CSS |
+| 웹 | React 19, Vite 8, TypeScript, Tailwind CSS 4 |
 | 백엔드 | Convex (실시간 DB · 함수 · 파일 저장 · 크론) |
 | 인증 | Convex Auth — 이메일 OTP, GitHub OAuth |
 | 문서 | Docusaurus |

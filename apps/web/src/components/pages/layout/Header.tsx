@@ -86,7 +86,7 @@ export function Header({ isSidebarOpen, toggleSidebar }: HeaderProps) {
             aria-label={t('navigation.language')}
             value={getLocale()}
             onChange={(event) => setLocale(event.target.value as 'en' | 'ko' | 'ja')}
-            className="h-9 w-[76px] cursor-pointer rounded-lg border border-transparent bg-transparent pl-1.5 !pr-6 text-xs font-medium hover:bg-muted/70 sm:w-[106px] sm:pl-7"
+            className="h-9 w-[76px] cursor-pointer rounded-lg border border-transparent bg-transparent pl-1.5 pr-6! text-xs font-medium hover:bg-muted/70 sm:w-[106px] sm:pl-7"
           >
             <option value="en">English</option>
             <option value="ko">한국어</option>

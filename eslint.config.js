@@ -11,8 +11,6 @@ export default tseslint.config(
       'apps/docs',
       'eslint.config.js',
       'convex/_generated',
-      'postcss.config.js',
-      'tailwind.config.js',
       'vite.config.ts',
     ],
   },

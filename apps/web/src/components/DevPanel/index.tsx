@@ -17,7 +17,7 @@ export default function DevPanel() {
       {/* 오버레이 */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40"
+          className="fixed inset-0 bg-black/20 backdrop-blur-xs z-40"
           onClick={() => setIsOpen(false)}
         />
       )}

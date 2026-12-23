@@ -17,7 +17,7 @@ interface SidebarProps {
 
 const revealClass = (isOpen: boolean) =>
   cn(
-    'transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none',
+    'transition-[opacity,translate] duration-300 ease-out motion-reduce:transition-none',
     isOpen ? 'translate-x-0 opacity-100' : 'pointer-events-none -translate-x-2 opacity-0',
   );
 
@@ -45,7 +45,7 @@ export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
       )}
     >
       {onClose && (
-        <div className="absolute left-0 right-0 top-0 z-10 flex h-14 items-center justify-between border-b border-border/70 bg-card/95 px-3 backdrop-blur-sm md:hidden">
+        <div className="absolute left-0 right-0 top-0 z-10 flex h-14 items-center justify-between border-b border-border/70 bg-card/95 px-3 backdrop-blur-xs md:hidden">
           <div className="flex min-w-0 items-center gap-2.5">
             <img src={logo} alt="" className="h-8 w-8 shrink-0" />
             <span className="truncate text-sm font-semibold tracking-[-0.02em]">
@@ -91,7 +91,7 @@ export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
                   </span>
                   <span
                     className={cn(
-                      'ml-2 flex min-w-[10rem] flex-1 items-center',
+                      'ml-2 flex min-w-40 flex-1 items-center',
                       revealClass(isOpen),
                     )}
                     style={{ transitionDelay: isOpen ? `${80 + index * 45}ms` : '0ms' }}
@@ -124,7 +124,7 @@ export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
               <item.icon size={18} />
             </span>
             <span
-              className={cn('ml-2 flex min-w-[10rem] flex-1 items-center', revealClass(isOpen))}
+              className={cn('ml-2 flex min-w-40 flex-1 items-center', revealClass(isOpen))}
               style={{ transitionDelay: isOpen ? `${210 + index * 45}ms` : '0ms' }}
             >
               <span className="flex-1 truncate text-sm font-medium">{t(item.labelKey)}</span>
@@ -148,7 +148,7 @@ export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
             </span>
             <span
               className={cn(
-                'ml-2 min-w-[10rem] truncate text-sm font-semibold',
+                'ml-2 min-w-40 truncate text-sm font-semibold',
                 revealClass(isOpen),
               )}
               style={{ transitionDelay: isOpen ? '255ms' : '0ms' }}
@@ -178,7 +178,7 @@ export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
 
             <div
               className={cn(
-                'ml-2.5 flex min-w-[10rem] flex-1 items-center justify-between',
+                'ml-2.5 flex min-w-40 flex-1 items-center justify-between',
                 revealClass(isOpen),
               )}
               style={{ transitionDelay: isOpen ? '255ms' : '0ms' }}

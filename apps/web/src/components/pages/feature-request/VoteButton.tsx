@@ -28,7 +28,7 @@ export default function VoteButton({
   if (isOwner)
     return (
       <div
-        className="roadmap-vote bg-muted/50"
+        className="roadmap-vote bg-muted/50 hover:bg-muted/60"
         role="group"
         title={t('featureRequest.ownRequestCannotVote')}
         aria-label={`${votes} ${t('featureRequest.votes')}. ${t('featureRequest.ownRequestCannotVote')}`}

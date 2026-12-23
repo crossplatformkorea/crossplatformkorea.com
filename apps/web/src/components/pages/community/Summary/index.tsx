@@ -68,7 +68,7 @@ export default function SummaryPage() {
               firstLine={t('summary.headlineFirst')}
               secondLine={t('summary.headlineSecond')}
             />
-            <p className="mt-6 max-w-md text-sm leading-7 text-muted-foreground sm:text-base">
+            <p className="mt-6 max-w-md text-sm leading-7 text-muted-foreground sm:text-base sm:leading-6">
               {t('summary.heroDescription')}
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -122,7 +122,7 @@ export default function SummaryPage() {
                 <h2 className="text-lg font-semibold tracking-tight">{t(`summary.${key}Title`)}</h2>
                 <ArrowUpRight
                   size={18}
-                  className="shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none"
+                  className="shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:translate-none motion-reduce:transition-none"
                 />
               </div>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">

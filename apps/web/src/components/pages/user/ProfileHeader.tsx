@@ -68,7 +68,7 @@ export default function ProfileHeader({
       {/* Top row: Avatar and Display Name */}
       <div className="flex items-center gap-4 mb-4">
         {/* Avatar */}
-        <div className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-2xl bg-muted ring-4 ring-primary/10">
+        <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-muted ring-4 ring-primary/10">
           {avatarUrl ? (
             <img src={avatarUrl} alt={displayName || ''} className="w-full h-full object-cover" />
           ) : (

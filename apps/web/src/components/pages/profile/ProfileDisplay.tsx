@@ -126,7 +126,7 @@ export default function ProfileDisplay({
         </div>
 
         {/* Profile Fields - Improved layout */}
-        <div className="flex-grow grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
+        <div className="grow grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
           {/* Display Name */}
           <div>
             <label htmlFor="profile-displayName" className="field-label">
