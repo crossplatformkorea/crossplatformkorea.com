@@ -4,7 +4,7 @@ import { mutation } from '../_generated/server';
 import { Id } from '../_generated/dataModel';
 import { internal } from '../_generated/api';
 import { ErrorCode } from '../constants';
-import { canSeePost, canSeePostId } from '../posts/query';
+import { canSeePost, canSeePostId, canUserSeePost } from '../posts/query';
 import { extractMentions, resolveMentions } from '../utils/mentions';
 import { MAX_COMMENT_LENGTH, MAX_MENTIONS } from '../validators';
 
@@ -99,7 +99,8 @@ export const addComment = mutation({
 
       for (const mentionedUserId of finalMentionedUsers) {
         // 자기 자신에게는 알림을 보내지 않음
-        if (mentionedUserId !== userId) {
+        // 볼 수 없는 글의 제목이 알림으로 새지 않게 한다.
+        if (mentionedUserId !== userId && (await canUserSeePost(ctx, post, mentionedUserId))) {
           // 멘션된 사용자의 언어 설정 가져오기
           const mentionedUserProfile = await ctx.db
             .query('userProfiles')

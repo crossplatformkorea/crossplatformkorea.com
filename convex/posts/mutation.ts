@@ -464,7 +464,11 @@ export const updatePost = mutation({
       if (args.category !== post.category) assertKnownCategory(args.category);
       updateData.category = args.category;
     }
-    if (args.title !== undefined) updateData.title = validatedTitle(args.title);
+    // Text that is already stored may be longer than today's limit and must not
+    // block editing the rest.
+    if (args.title !== undefined) {
+      updateData.title = args.title === post.title ? post.title : validatedTitle(args.title);
+    }
 
     // Backfill slug for legacy posts that were created before the slug field
     // existed. Never overwrite an existing slug — URL stability matters more
@@ -477,7 +481,8 @@ export const updatePost = mutation({
     let shouldClearThumbnail = false;
 
     if (args.content !== undefined) {
-      updateData.content = validatedContent(args.content);
+      updateData.content =
+        args.content === post.content ? post.content : validatedContent(args.content);
 
       // 멘션 업데이트
       const mentionedDisplayNames = extractMentions(args.content);

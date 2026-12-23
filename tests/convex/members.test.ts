@@ -64,6 +64,15 @@ describe('createOrUpdateUser', () => {
     ).rejects.toThrow('errors.profile.displayNameTaken');
   });
 
+  test('does not take a reserved word from the sign-in name', async () => {
+    const t = createBackend();
+    const userId = await t.run((ctx) => ctx.db.insert('users', { email: 'a@example.com' }));
+    const as = t.withIdentity({ subject: `${userId}|session` });
+    await as.mutation(api.users.mutation.createOrUpdateUser, { name: 'admin' });
+    const me = await as.query(api.users.query.currentUser, {});
+    expect(me?.profile?.displayName).toMatch(/^User-/);
+  });
+
   test('lets a member keep a name that differs from another only by case', async () => {
     const t = createBackend();
     await addMember(t, 'Ada');
@@ -115,9 +124,10 @@ describe('updateProfile', () => {
     expect(profile?.socialLinks).toEqual(['https://github.com/ada', 'https://ada.dev']);
   });
 
-  test('deletes the avatar it replaces', async () => {
+  // A post may show the same image, so replacing an avatar deletes nothing.
+  test('keeps the upload of an avatar it replaces', async () => {
     const t = createBackend();
-    const { userId, as } = await addMember(t, 'Ada');
+    const { as } = await addMember(t, 'Ada');
     const storageId = await t.run((ctx) => ctx.storage.store(new Blob(['old'])));
     const { url } = await as.mutation(api.files.mutation.saveFileMetadata, {
       storageId,
@@ -127,14 +137,7 @@ describe('updateProfile', () => {
     await as.mutation(api.users.mutation.updateProfile, { displayName: 'ada', avatarUrl: url });
     await as.mutation(api.users.mutation.updateProfile, { displayName: 'ada' });
 
-    const files = await t.run((ctx) =>
-      ctx.db
-        .query('files')
-        .withIndex('by_user', (q) => q.eq('userId', userId))
-        .collect(),
-    );
-    expect(files).toEqual([]);
-    expect(await t.run((ctx) => ctx.storage.getUrl(storageId))).toBeNull();
+    expect(await t.run((ctx) => ctx.storage.getUrl(storageId))).not.toBeNull();
   });
 });
 

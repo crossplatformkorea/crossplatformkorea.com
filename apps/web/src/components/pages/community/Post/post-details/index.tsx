@@ -215,7 +215,10 @@ export default function PostDetailsPage() {
           articleSection: post.category,
           articleTags: post.tags,
         }
-      : undefined,
+      : post === null
+        ? // This effect runs after the one of <NotFound>, so it has to agree with it.
+          { title: `${t('errors.notFound.title')} | Cross-Platform Korea`, noindex: true }
+        : undefined,
   );
 
   // Inject per-type JSON-LD blocks. Each block uses a unique `data-schema` id

@@ -77,6 +77,21 @@ test('deleting a post removes its notifications and leaves the others', async ()
   expect(page.map((item) => item.postId)).toEqual([kept, kept]);
 });
 
+test('a mention in a draft notifies only those who can read the draft', async () => {
+  const t = createBackend();
+  const ada = await addMember(t, 'Ada');
+  const eve = await addMember(t, 'Eve');
+  const [draft, open] = await t.run(async (ctx) => [
+    await ctx.db.insert('posts', { ...postFields, authorId: ada.userId, status: 'draft' }),
+    await ctx.db.insert('posts', { ...postFields, authorId: ada.userId }),
+  ]);
+  for (const postId of [draft, open]) {
+    await ada.as.mutation(api.comments.mutation.addComment, { postId, content: '@Eve hi' });
+  }
+  const { page } = await eve.as.query(api.notifications.query.getUserNotifications, firstPage);
+  expect(page.map((item) => item.postId)).toEqual([open]);
+});
+
 describe('push subscriptions', () => {
   const endpoint = 'https://push.example.com/abc';
 

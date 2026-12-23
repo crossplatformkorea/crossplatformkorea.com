@@ -58,7 +58,7 @@ export function ensureHttpsPrefix(url: string): string {
 // GitHub-style username validation
 const GITHUB_USERNAME_PATTERN = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$/;
 const MIN_USERNAME_LENGTH = 1;
-const MAX_USERNAME_LENGTH = 39;
+export const MAX_USERNAME_LENGTH = 39;
 
 // Validate GitHub-style username
 export function isValidGitHubUsername(username: string): boolean {

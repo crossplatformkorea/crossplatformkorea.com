@@ -63,7 +63,13 @@
           '再試行',
         ],
       };
-      const language = (localStorage.getItem('locale') || navigator.language).slice(0, 2);
+      let saved = null;
+      try {
+        saved = localStorage.getItem('locale');
+      } catch {
+        // Storage can be blocked. The buttons below must work anyway.
+      }
+      const language = (saved || navigator.language).slice(0, 2);
       if (language !== 'ko') {
         const lang = language === 'ja' ? 'ja' : 'en';
         document.documentElement.lang = lang;

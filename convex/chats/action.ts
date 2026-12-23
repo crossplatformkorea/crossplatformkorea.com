@@ -1,12 +1,10 @@
 import { httpAction } from '../_generated/server';
 import { internal } from '../_generated/api';
-import { PersistentTextStreaming, StreamId } from "@convex-dev/persistent-text-streaming";
-import { components } from "../_generated/api";
+import { PersistentTextStreaming, StreamId } from '@convex-dev/persistent-text-streaming';
+import { components } from '../_generated/api';
 import { readChatDeltas } from '../utils';
 
-const persistentTextStreaming = new PersistentTextStreaming(
-  components.persistentTextStreaming
-);
+const persistentTextStreaming = new PersistentTextStreaming(components.persistentTextStreaming);
 
 // Main HTTP action for streaming chat responses
 export const chatStream = httpAction(async (ctx, request) => {
@@ -31,18 +29,23 @@ export const chatStream = httpAction(async (ctx, request) => {
     });
   }
 
-  const generateChat = async (ctx: any, request: any, streamId: string, chunkAppender: (chunk: string) => Promise<void>) => {
+  const generateChat = async (
+    ctx: any,
+    request: any,
+    streamId: string,
+    chunkAppender: (chunk: string) => Promise<void>,
+  ) => {
     let streamCompleted = false;
-    
+
     const safeChunkAppender = async (chunk: string) => {
       if (streamCompleted) {
-        console.log("Stream already completed, skipping chunk:", chunk.slice(0, 50));
+        console.log('Stream already completed, skipping chunk:', chunk.slice(0, 50));
         return;
       }
       try {
         await chunkAppender(chunk);
       } catch (error) {
-        console.error("Error appending chunk:", error);
+        console.error('Error appending chunk:', error);
         streamCompleted = true;
         throw error;
       }
@@ -50,77 +53,77 @@ export const chatStream = httpAction(async (ctx, request) => {
 
     const markStreamCompleted = async (messageId: string, content: string) => {
       if (streamCompleted) {
-        console.log("Stream already marked as completed, skipping");
+        console.log('Stream already marked as completed, skipping');
         return;
       }
-      
+
       streamCompleted = true;
       try {
         await ctx.runMutation(internal.chats.mutation.markStreamComplete, {
           messageId,
           finalContent: content,
         });
-        console.log("Stream marked as complete with content length:", content.length);
+        console.log('Stream marked as complete with content length:', content.length);
       } catch (error) {
-        console.error("Error marking stream complete:", error);
+        console.error('Error marking stream complete:', error);
       }
     };
 
     try {
-      console.log("Generate chat called with streamId:", streamId);
-      
+      console.log('Generate chat called with streamId:', streamId);
+
       // Get the message that we're streaming to
       const message = await ctx.runQuery(internal.chats.query.getMessageByStreamId, { streamId });
       if (!message) {
-        console.error("No message found for streamId:", streamId);
-        await safeChunkAppender("Error: Message not found");
-        await markStreamCompleted("", "Error: Message not found");
+        console.error('No message found for streamId:', streamId);
+        await safeChunkAppender('Error: Message not found');
+        await markStreamCompleted('', 'Error: Message not found');
         return;
       }
 
       // Check if already processed
       if (!message.isStreaming) {
-        console.log("Message already completed, skipping");
+        console.log('Message already completed, skipping');
         streamCompleted = true;
         return;
       }
 
       // Get conversation to get userId
-      const conversation = await ctx.runQuery(internal.chats.query.getConversationById, { 
-        conversationId: message.conversationId 
+      const conversation = await ctx.runQuery(internal.chats.query.getConversationById, {
+        conversationId: message.conversationId,
       });
 
       if (!conversation) {
-        await safeChunkAppender("Error: Conversation not found");
-        await markStreamCompleted(message._id, "Error: Conversation not found");
+        await safeChunkAppender('Error: Conversation not found');
+        await markStreamCompleted(message._id, 'Error: Conversation not found');
         return;
       }
 
       // Get conversation history
-      const allMessages = await ctx.runQuery(internal.chats.query.getMessagesInternal, { 
-        conversationId: message.conversationId 
+      const allMessages = await ctx.runQuery(internal.chats.query.getMessagesInternal, {
+        conversationId: message.conversationId,
       });
 
       // Get the user's latest message
-      const userMessages = allMessages.filter((m: any) => m.role === "user");
+      const userMessages = allMessages.filter((m: any) => m.role === 'user');
       const latestUserMessage = userMessages[userMessages.length - 1];
-      
+
       if (!latestUserMessage) {
-        const defaultResponse = "안녕하세요! 무엇을 도와드릴까요?";
+        const defaultResponse = '안녕하세요! 무엇을 도와드릴까요?';
         for (let i = 0; i < defaultResponse.length; i++) {
           await safeChunkAppender(defaultResponse[i]);
-          await new Promise(resolve => setTimeout(resolve, 50));
+          await new Promise((resolve) => setTimeout(resolve, 50));
         }
         await markStreamCompleted(message._id, defaultResponse);
         return;
       }
 
       // Get the user's API key
-      const apiKeyDoc = await ctx.runQuery(internal.chats.query.getApiKeyByUserId, { 
-        userId: conversation.userId 
+      const apiKeyDoc = await ctx.runQuery(internal.chats.query.getApiKeyByUserId, {
+        userId: conversation.userId,
       });
       if (!apiKeyDoc) {
-        const errorMsg = "OpenAI API key not found. Please configure your API key.";
+        const errorMsg = 'OpenAI API key not found. Please configure your API key.';
         await safeChunkAppender(errorMsg);
         await markStreamCompleted(message._id, errorMsg);
         return;
@@ -129,7 +132,7 @@ export const chatStream = httpAction(async (ctx, request) => {
       // Decode the API key
       const openaiApiKey = atob(apiKeyDoc.encryptedKey);
       if (!openaiApiKey.startsWith('sk-')) {
-        const errorMsg = "Invalid OpenAI API key format";
+        const errorMsg = 'Invalid OpenAI API key format';
         await safeChunkAppender(errorMsg);
         await markStreamCompleted(message._id, errorMsg);
         return;
@@ -141,7 +144,7 @@ export const chatStream = httpAction(async (ctx, request) => {
         .filter((msg: any) => !msg.isStreaming)
         .map((msg: any) => ({
           role: msg.role,
-          content: msg.content
+          content: msg.content,
         }));
 
       // Call OpenAI API directly
@@ -149,7 +152,7 @@ export const chatStream = httpAction(async (ctx, request) => {
         const response = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           headers: {
-            'Authorization': `Bearer ${openaiApiKey}`,
+            Authorization: `Bearer ${openaiApiKey}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
@@ -179,11 +182,11 @@ export const chatStream = httpAction(async (ctx, request) => {
 
         while (!streamFinished) {
           const { done, value } = await reader.read();
-          if (done) break;
-
-          const parsed = readChatDeltas(pending + decoder.decode(value, { stream: true }));
+          // The last line may end without a line break.
+          const text = done ? `${decoder.decode()}\n` : decoder.decode(value, { stream: true });
+          const parsed = readChatDeltas(pending + text);
           pending = parsed.rest;
-          streamFinished = parsed.finished;
+          streamFinished = done || parsed.finished;
 
           for (const content of parsed.deltas) {
             fullContent += content;
@@ -197,35 +200,33 @@ export const chatStream = httpAction(async (ctx, request) => {
         if (hasContent && fullContent) {
           await markStreamCompleted(message._id, fullContent);
         } else if (!hasContent) {
-          const fallbackMsg = "죄송합니다. 응답을 생성할 수 없었습니다.";
+          const fallbackMsg = '죄송합니다. 응답을 생성할 수 없었습니다.';
           await safeChunkAppender(fallbackMsg);
           await markStreamCompleted(message._id, fallbackMsg);
         }
-
       } catch (openaiError) {
         console.error('OpenAI streaming error:', openaiError);
-        const errorMessage = "OpenAI API 호출 중 오류가 발생했습니다.";
+        const errorMessage = 'OpenAI API 호출 중 오류가 발생했습니다.';
         await safeChunkAppender(errorMessage);
         await markStreamCompleted(message._id, errorMessage);
       }
-
     } catch (error) {
-      console.error("Chat generation error:", error);
-      const errorMessage = "죄송합니다. 응답 중 오류가 발생했습니다.";
-      
+      console.error('Chat generation error:', error);
+      const errorMessage = '죄송합니다. 응답 중 오류가 발생했습니다.';
+
       try {
         await safeChunkAppender(errorMessage);
       } catch (chunkError) {
-        console.error("Failed to append error chunk:", chunkError);
+        console.error('Failed to append error chunk:', chunkError);
       }
-      
+
       try {
         const message = await ctx.runQuery(internal.chats.query.getMessageByStreamId, { streamId });
         if (message && message.isStreaming) {
           await markStreamCompleted(message._id, errorMessage);
         }
       } catch (e) {
-        console.error("Failed to mark message as complete on error:", e);
+        console.error('Failed to mark message as complete on error:', e);
       }
     }
   };
@@ -234,10 +235,10 @@ export const chatStream = httpAction(async (ctx, request) => {
     ctx,
     request,
     body.streamId as StreamId,
-    generateChat
+    generateChat,
   );
 
-  response.headers.set("Access-Control-Allow-Origin", "*");
-  response.headers.set("Vary", "Origin");
+  response.headers.set('Access-Control-Allow-Origin', '*');
+  response.headers.set('Vary', 'Origin');
   return response;
 });

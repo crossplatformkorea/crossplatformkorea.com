@@ -20,17 +20,18 @@ export function extractMentions(text: string): string[] {
   return [...mentions];
 }
 
+/** The exact name first: older names can differ from another only by case. */
 async function findByDisplayName(ctx: QueryCtx, displayName: string) {
   return (
+    (await ctx.db
+      .query('userProfiles')
+      .withIndex('by_display_name', (q) => q.eq('displayName', displayName))
+      .first()) ??
     (await ctx.db
       .query('userProfiles')
       .withIndex('by_display_name_lower', (q) =>
         q.eq('displayNameLower', displayName.toLowerCase()),
       )
-      .first()) ??
-    (await ctx.db
-      .query('userProfiles')
-      .withIndex('by_display_name', (q) => q.eq('displayName', displayName))
       .first())
   );
 }

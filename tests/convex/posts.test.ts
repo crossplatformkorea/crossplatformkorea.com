@@ -115,6 +115,20 @@ describe('updatePost', () => {
     expect(cleared?.thumbnail).toBe('');
   });
 
+  test('keeps a stored title that is longer than the limit', async () => {
+    const t = createBackend();
+    const { userId, as } = await addMember(t, 'Ada');
+    const title = 'x'.repeat(5000);
+    const postId = await t.run((ctx) =>
+      ctx.db.insert('posts', { ...postFields, title, authorId: userId }),
+    );
+    await as.mutation(api.posts.mutation.updatePost, { postId, title, content: 'Edited' });
+    expect((await as.query(api.posts.query.getById, { id: postId }))?.title).toBe(title);
+    await expect(
+      as.mutation(api.posts.mutation.updatePost, { postId, title: `${title}y` }),
+    ).rejects.toThrow();
+  });
+
   test('is limited to the author', async () => {
     const t = createBackend();
     const ada = await addMember(t, 'Ada');

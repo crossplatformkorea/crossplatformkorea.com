@@ -47,10 +47,16 @@ export async function canSeePost(ctx: QueryCtx, post: Doc<'posts'>): Promise<boo
     return true;
   }
   const userId = await getAuthUserId(ctx);
-  if (!userId) {
-    return false;
-  }
-  if (post.authorId === userId) {
+  return userId !== null && (await canUserSeePost(ctx, post, userId));
+}
+
+/** As `canSeePost`, for a member other than the one asking. */
+export async function canUserSeePost(
+  ctx: QueryCtx,
+  post: Doc<'posts'>,
+  userId: Id<'users'>,
+): Promise<boolean> {
+  if (isPublicPost(post) || post.authorId === userId) {
     return true;
   }
   const admin = await ctx.db

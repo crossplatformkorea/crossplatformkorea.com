@@ -7,6 +7,7 @@ import {
   isSupportedLocale,
   localeValidator,
   normalizeSocialLinks,
+  MAX_USERNAME_LENGTH,
   normalizeUsername,
   validateUsername,
 } from '../validators';
@@ -49,7 +50,8 @@ async function availableDisplayName(
   if (base) {
     if (!(await isDisplayNameTaken(ctx, base, userId))) return base;
     for (let suffix = 2; suffix <= NAME_SUFFIX_ATTEMPTS; suffix++) {
-      const candidate = `${base}-${suffix}`;
+      // Room for the suffix within the length a member may choose.
+      const candidate = `${base.slice(0, MAX_USERNAME_LENGTH - 3)}-${suffix}`;
       if (!(await isDisplayNameTaken(ctx, candidate, userId))) return candidate;
     }
   }
@@ -144,8 +146,14 @@ export const createOrUpdateUser = mutation({
       return { profileId: existingProfile._id, success: true };
     }
 
+    const suggestedName = normalizeUsername(args.name ?? '');
     const newDisplayName =
-      displayName ?? (await availableDisplayName(ctx, normalizeUsername(args.name ?? ''), userId));
+      displayName ??
+      (await availableDisplayName(
+        ctx,
+        validateUsername(suggestedName).isValid ? suggestedName : undefined,
+        userId,
+      ));
     const profileId = await ctx.db.insert('userProfiles', {
       userId,
       email: accountEmail(user),
@@ -253,20 +261,6 @@ export const updateProfile = mutation({
       expectations: args.expectations,
       ...(isSupportedLocale(args.locale) ? { locale: args.locale } : {}),
     });
-
-    // The client only knows the avatar's URL, not its storage id, so the
-    // replaced upload has to be cleaned up here or it stays in storage forever.
-    if (userProfile.avatarUrl && userProfile.avatarUrl !== args.avatarUrl) {
-      const previousUpload = await ctx.db
-        .query('files')
-        .withIndex('by_user', (q) => q.eq('userId', userId))
-        .filter((q) => q.eq(q.field('url'), userProfile.avatarUrl))
-        .first();
-      if (previousUpload && !previousUpload.postId) {
-        await ctx.storage.delete(previousUpload.storageId);
-        await ctx.db.delete(previousUpload._id);
-      }
-    }
 
     return null;
   },

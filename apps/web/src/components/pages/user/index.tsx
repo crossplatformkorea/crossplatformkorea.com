@@ -42,7 +42,11 @@ export default function UserProfilePage() {
   // The server only returns drafts and scheduled rows to their own author, so
   // these groups are non-empty exactly when you are looking at your own profile.
   const groupedPosts = useMemo(() => {
-    const groups: { published: typeof userPosts; scheduled: typeof userPosts; draft: typeof userPosts } = {
+    const groups: {
+      published: typeof userPosts;
+      scheduled: typeof userPosts;
+      draft: typeof userPosts;
+    } = {
       published: [],
       scheduled: [],
       draft: [],
@@ -72,9 +76,13 @@ export default function UserProfilePage() {
           twitterDescription: user.description || `${user.displayName}'s profile`,
         }
       : {
-          title:
-            user === null ? `${t('user.userNotFound')} | Cross-Platform Korea` : 'Cross-Platform Korea',
-          noindex: user === null,
+          // This effect runs after the one of <NotFound>, so it has to agree with it.
+          title: !isValidUserProfile
+            ? `${t('errors.notFound.title')} | Cross-Platform Korea`
+            : user === null
+              ? `${t('user.userNotFound')} | Cross-Platform Korea`
+              : 'Cross-Platform Korea',
+          noindex: !isValidUserProfile || user === null,
         },
   );
 
@@ -276,7 +284,7 @@ export default function UserProfilePage() {
                   <section key={key} className="space-y-4">
                     {/* Only the author ever sees more than one group, so a lone
                         published list stays unlabelled as before. */}
-                    {(groupedPosts.scheduled?.length || groupedPosts.draft?.length) ? (
+                    {groupedPosts.scheduled?.length || groupedPosts.draft?.length ? (
                       <div className="flex items-center gap-3">
                         <h3 className="text-sm font-semibold text-foreground">
                           {t(`posts.status.${key}Section`)}
@@ -286,9 +294,7 @@ export default function UserProfilePage() {
                       </div>
                     ) : null}
                     <div className="space-y-4">
-                      {posts?.map((post) => (
-                        <PostListItem key={post._id} post={post} />
-                      ))}
+                      {posts?.map((post) => <PostListItem key={post._id} post={post} />)}
                     </div>
                   </section>
                 ))}
