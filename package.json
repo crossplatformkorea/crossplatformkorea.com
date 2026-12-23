@@ -40,7 +40,7 @@
     "convex-test": "0.0.76",
     "dotenv": "18.0.10",
     "eslint": "9.39.5",
-    "eslint-plugin-react-hooks": "5.2.0",
+    "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.8",
     "globals": "16.0.0",
     "husky": "9.1.7",
