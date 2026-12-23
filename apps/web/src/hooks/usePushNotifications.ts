@@ -15,11 +15,13 @@ interface PushSubscriptionData {
 export const usePushNotifications = () => {
   const { isAuthenticated } = useConvexAuth();
   const [isSupported, setIsSupported] = useState(false);
-  const [isSubscribed, setIsSubscribed] = useState(false);
+  // This browser's own subscription. The member may have others elsewhere.
+  const [endpoint, setEndpoint] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission>('default'); // Convex mutations
   const subscribeToPush = useMutation(api.notifications.mutation.subscribeToPush);
   const unsubscribeFromPush = useMutation(api.notifications.mutation.unsubscribeFromPush);
+  const resumePush = useMutation(api.notifications.mutation.resumePush);
 
   // Convex actions
   const sendTestPushAction = useAction(api.notifications.action.sendTestPush);
@@ -27,8 +29,9 @@ export const usePushNotifications = () => {
   // 구독 상태 쿼리
   const subscriptionStatus = useQuery(
     api.notifications.query.getUserPushSubscriptionStatus,
-    isAuthenticated ? {} : 'skip',
+    isAuthenticated && endpoint ? { endpoint } : 'skip',
   );
+  const isSubscribed = Boolean(endpoint && subscriptionStatus?.hasSubscriptions);
 
   // 브라우저 지원 확인
   useEffect(() => {
@@ -52,8 +55,7 @@ export const usePushNotifications = () => {
     try {
       const registration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.getSubscription();
-      const isCurrentlySubscribed = !!subscription;
-      setIsSubscribed(isCurrentlySubscribed);
+      setEndpoint(subscription?.endpoint ?? null);
       return subscription;
     } catch (error) {
       console.error('구독 상태 확인 실패:', error);
@@ -61,12 +63,11 @@ export const usePushNotifications = () => {
     }
   }, [isSupported]);
 
-  // 서버 구독 상태와 동기화
+  // The server stops sending when a session ends, so tell it about the new one.
   useEffect(() => {
-    if (subscriptionStatus) {
-      setIsSubscribed(subscriptionStatus.hasSubscriptions);
-    }
-  }, [subscriptionStatus]);
+    if (!isAuthenticated || !endpoint) return;
+    resumePush({ endpoint }).catch((error) => console.error('Failed to resume push:', error));
+  }, [isAuthenticated, endpoint, resumePush]);
 
   // 권한 요청
   const requestPermission = useCallback(async (): Promise<boolean> => {
@@ -175,7 +176,7 @@ export const usePushNotifications = () => {
         userAgent: navigator.userAgent,
       });
 
-      setIsSubscribed(true);
+      setEndpoint(subscription.endpoint);
       return true;
     } catch (error) {
       console.error('푸시 구독 실패:', error);
@@ -206,7 +207,7 @@ export const usePushNotifications = () => {
 
         if (success) {
           console.log('구독 해제됨');
-          setIsSubscribed(false);
+          setEndpoint(null);
         }
 
         return success;

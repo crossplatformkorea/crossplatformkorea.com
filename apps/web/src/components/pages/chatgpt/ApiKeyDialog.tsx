@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Key } from 'lucide-react';
 import { Button } from '@/components/uis/Button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/uis/Dialog';
@@ -9,8 +9,9 @@ interface ApiKeyDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onApiKeySaved?: (apiKey: string) => void;
-  onStoreApiKey: (args: { apiKey: string }) => Promise<any>;
-  existingApiKey?: string | null;
+  onStoreApiKey: (args: { apiKey: string }) => Promise<unknown>;
+  onDeleteApiKey: () => Promise<unknown>;
+  hasApiKey: boolean;
 }
 
 export function ApiKeyDialog({
@@ -18,17 +19,11 @@ export function ApiKeyDialog({
   onOpenChange,
   onApiKeySaved,
   onStoreApiKey,
-  existingApiKey,
+  onDeleteApiKey,
+  hasApiKey,
 }: ApiKeyDialogProps) {
   const [apiKey, setApiKey] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-
-  // Load existing API key when dialog opens
-  useEffect(() => {
-    if (open && existingApiKey) {
-      setApiKey(existingApiKey);
-    }
-  }, [open, existingApiKey]);
 
   const handleSave = async () => {
     if (!apiKey.trim()) return;
@@ -58,6 +53,19 @@ export function ApiKeyDialog({
     }
   };
 
+  const handleDelete = async () => {
+    setIsLoading(true);
+    try {
+      await onDeleteApiKey();
+      setApiKey('');
+    } catch (error) {
+      console.error('Failed to delete API key:', error);
+      alert(userFacingErrorMessage(error, t('chat.errors.failedToDeleteApiKey')));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md bg-white dark:bg-zinc-900">
@@ -81,13 +89,23 @@ export function ApiKeyDialog({
               autoComplete="off"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
-              placeholder={t('chat.apiKey.placeholder')}
+              placeholder={t(hasApiKey ? 'chat.apiKey.savedPlaceholder' : 'chat.apiKey.placeholder')}
               className="w-full px-3 py-2 border border-gray-200 dark:border-zinc-700 rounded-lg bg-white dark:bg-zinc-800 text-gray-900 dark:text-zinc-200 placeholder-gray-500 dark:placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-gray-400 dark:focus:ring-zinc-600 focus:border-gray-400 dark:focus:border-zinc-600"
             />
             <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1">{t('chat.apiKey.description')}</p>
             <p className="text-xs text-gray-600 dark:text-zinc-400 mt-2">{t('chat.apiKey.sessionNotice')}</p>
           </div>
           <div className="flex justify-end gap-2">
+            {hasApiKey && (
+              <Button
+                variant="destructive"
+                onClick={() => void handleDelete()}
+                disabled={isLoading}
+                className="mr-auto"
+              >
+                {t('chat.apiKey.delete')}
+              </Button>
+            )}
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {t('common.cancel')}
             </Button>

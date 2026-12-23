@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStream } from '@convex-dev/persistent-text-streaming/react';
 import { StreamId } from '@convex-dev/persistent-text-streaming';
+import { useAuthToken } from '@convex-dev/auth/react';
 import ReactMarkdown from 'react-markdown';
 import { postHtmlPlugins } from '@/lib/postHtml';
 import remarkGfm from 'remark-gfm';
@@ -38,11 +39,18 @@ export function StreamingMessage({ message }: { message: Message }) {
   // For newly created streaming messages, this component should drive the stream
   const isDriven = message.isStreaming === true;
 
+  // useStream aborts the request when its token changes and does not restart it,
+  // so keep the token the stream began with when the session refreshes.
+  const authToken = useAuthToken();
+  const [streamToken, setStreamToken] = useState(authToken);
+  if (!streamToken && authToken) setStreamToken(authToken);
+
   const { text, status } = useStream(
     api.chats.query.getChatBody,
     streamUrl,
-    isDriven && canDriveStream, // Drive after the StrictMode replay is complete
+    isDriven && canDriveStream && streamToken !== null, // Drive after the StrictMode replay is complete
     message.streamId as StreamId,
+    { authToken: streamToken },
   );
 
   // Use streamed text if available and streaming, otherwise use message content

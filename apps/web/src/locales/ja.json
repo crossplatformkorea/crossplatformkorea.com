@@ -739,7 +739,9 @@
       "placeholder": "OpenAI APIキーを入力してください",
       "save": "APIキーを保存",
       "missing": "まずOpenAI APIキーを設定してください",
-      "sessionNotice": "APIキーはアカウントに紐づけてサーバーに保存されます。利用上限を設定した専用キーの使用をおすすめします。",
+      "savedPlaceholder": "保存済みのキーがあります。変更するには新しいキーを入力してください",
+      "delete": "キーを削除",
+      "sessionNotice": "APIキーは暗号化され、アカウントに紐づけてサーバーに保存されます。再表示されることはありません。利用上限を設定した専用キーの使用をおすすめします。",
       "configure": "設定"
     },
     "errors": {
@@ -751,7 +753,8 @@
       "rateLimitExceeded": "OpenAI APIのレート制限を超過しました",
       "insufficientCredits": "OpenAIクレジットが不足しています",
       "invalidApiKeyFormat": "APIキーは'sk-'で始まる必要があります",
-      "failedToSaveApiKey": "APIキーを保存できませんでした。もう一度お試しください。"
+      "failedToSaveApiKey": "APIキーを保存できませんでした。もう一度お試しください。",
+      "failedToDeleteApiKey": "APIキーを削除できませんでした。もう一度お試しください。"
     },
     "messages": {
       "user": "ユーザー",

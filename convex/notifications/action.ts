@@ -5,7 +5,6 @@ import { internal } from '../_generated/api';
 import { v } from 'convex/values';
 import webpush from 'web-push';
 import { getAuthUserId } from '@convex-dev/auth/server';
-import { getNotificationTypeValidator } from '../utils';
 
 // VAPID 키 설정 (환경 변수에서 가져오기)
 const vapidDetails = {
@@ -20,13 +19,19 @@ if (vapidDetails.publicKey && vapidDetails.privateKey) {
 }
 
 // 특정 사용자에게 푸시 알림 전송
+// How long a push service keeps a message for a browser that is offline. The
+// library's default is four weeks, long enough to appear after its member has
+// signed out. The notification itself stays in the app either way.
+const PUSH_TTL_SECONDS = 60 * 60;
+
 export const sendPushNotification = internalAction({
   args: {
     userId: v.id('users'),
     title: v.string(),
     message: v.string(),
-    data: v.optional(v.any()),
     url: v.optional(v.string()),
+    // Browsers replace a shown notification with a new one of the same tag.
+    tag: v.optional(v.string()),
   },
   returns: v.object({
     success: v.boolean(),
@@ -56,12 +61,9 @@ export const sendPushNotification = internalAction({
         body: args.message,
         icon: '/icons/icon-192x192.png',
         badge: '/icons/icon-192x192.png',
-        tag: 'notification',
+        tag: args.tag ?? 'notification',
         requireInteraction: false,
-        data: {
-          url: args.url || '/',
-          ...args.data,
-        },
+        data: { url: args.url || '/' },
       });
       const results = await Promise.allSettled(
         subscriptions.map(async (subscription: any) => {
@@ -73,7 +75,7 @@ export const sendPushNotification = internalAction({
             },
           };
 
-          return webpush.sendNotification(pushSubscription, payload);
+          return webpush.sendNotification(pushSubscription, payload, { TTL: PUSH_TTL_SECONDS });
         }),
       );
 
@@ -96,6 +98,9 @@ export const sendPushNotification = internalAction({
         }
       }
 
+      // Nobody reads the result of a scheduled push, so leave a trace.
+      if (errors.length > 0) console.error('Push delivery failed:', errors);
+
       return {
         success: sentCount > 0,
         sentCount,
@@ -109,87 +114,6 @@ export const sendPushNotification = internalAction({
         errors: [error instanceof Error ? error.message : 'Unknown error'],
       };
     }
-  },
-});
-
-// 알림과 함께 푸시 알림 전송
-export const sendNotificationWithPush = internalAction({
-  args: {
-    userId: v.id('users'),
-    type: getNotificationTypeValidator(),
-    postId: v.optional(v.id('posts')),
-    showcaseId: v.optional(v.id('showcases')),
-    commentId: v.optional(v.id('comments')),
-    triggeredById: v.id('users'),
-    // 메시지 파라미터들
-    commenterName: v.optional(v.string()),
-    likerName: v.optional(v.string()),
-    postTitle: v.optional(v.string()),
-    showcaseTitle: v.optional(v.string()),
-    commentContent: v.optional(v.string()),
-    locale: v.optional(v.string()),
-  },
-  returns: v.object({
-    notificationId: v.id('notifications'),
-    pushResult: v.object({
-      success: v.boolean(),
-      sentCount: v.number(),
-      errors: v.array(v.string()),
-    }),
-  }),
-  handler: async (
-    ctx,
-    args,
-  ): Promise<{
-    notificationId: any;
-    pushResult: {
-      success: boolean;
-      sentCount: number;
-      errors: string[];
-    };
-  }> => {
-    // 1. 데이터베이스에 알림 생성
-    const notificationId: any = await ctx.runMutation(
-      internal.notifications.mutation.createNotification,
-      args,
-    );
-
-    // 2. 메시지 생성 (getNotificationMessages를 사용하여 적절한 제목과 메시지 생성)
-    const { getNotificationMessages } = await import('../utils');
-    const { title, message } = getNotificationMessages(args.type as any, args.locale || 'en', {
-      commenterName: args.commenterName,
-      likerName: args.likerName,
-      postTitle: args.postTitle,
-      showcaseTitle: args.showcaseTitle,
-      commentContent: args.commentContent, // 댓글 내용 파라미터 추가
-    });
-
-    // 3. 푸시 알림 전송
-    const pushResult: any = await ctx.runAction(
-      internal.notifications.action.sendPushNotification,
-      {
-        userId: args.userId,
-        title: title,
-        message: message,
-        data: {
-          notificationId,
-          type: args.type,
-          postId: args.postId,
-          showcaseId: args.showcaseId,
-          commentId: args.commentId,
-        },
-        url: args.postId
-          ? `/post/${args.postId}`
-          : args.showcaseId
-            ? '/showcase?collection=community'
-            : '/',
-      },
-    );
-
-    return {
-      notificationId,
-      pushResult,
-    };
   },
 });
 
@@ -226,7 +150,6 @@ export const sendTestPush = action({
         userId,
         title: args.title || 'Test Notification',
         message: args.message || 'This is a test push notification.',
-        data: { test: true },
       });
     } catch (error) {
       return {
