@@ -75,6 +75,7 @@ export function buildBlogPosting(input: BlogPostingInput) {
 
 export function buildBreadcrumbs(params: {
   categoryLabel: string;
+  categorySlug?: string;
   postTitle: string;
   postUrl: string;
 }) {
@@ -98,7 +99,9 @@ export function buildBreadcrumbs(params: {
         '@type': 'ListItem',
         position: 3,
         name: params.categoryLabel,
-        item: `${SITE_ORIGIN}/posts`,
+        item: params.categorySlug
+          ? `${SITE_ORIGIN}/posts?category=${params.categorySlug}`
+          : `${SITE_ORIGIN}/posts`,
       },
       {
         '@type': 'ListItem',

@@ -1,6 +1,8 @@
 import { v } from 'convex/values';
 import { query } from '../_generated/server';
 import { getAuthUserId } from '@convex-dev/auth/server';
+import { canSeePostId } from '../posts/query';
+import { publicProfileValidator, toPublicProfile } from '../users/query';
 
 // 특정 게시물의 댓글 목록 조회
 export const getCommentsByPostId = query({
@@ -20,6 +22,9 @@ export const getCommentsByPostId = query({
     }),
   ),
   handler: async (ctx, args) => {
+    // A draft's discussion is as private as the draft itself.
+    if (!(await canSeePostId(ctx, args.postId))) return [];
+
     return await ctx.db
       .query('comments')
       .withIndex('by_post', (q) => q.eq('postId', args.postId))
@@ -31,28 +36,10 @@ export const getCommentsByPostId = query({
 // 댓글 작성자 프로필 한번에 조회 - 수정: postId를 받아서 댓글 작성자들의 프로필 조회
 export const getCommentAuthorProfiles = query({
   args: { postId: v.id('posts') },
-  returns: v.array(
-    v.object({
-      _creationTime: v.number(),
-      _id: v.id('userProfiles'),
-      avatarUrl: v.optional(v.string()),
-      deletedAt: v.optional(v.string()),
-      description: v.optional(v.string()),
-      displayName: v.string(),
-      email: v.string(),
-      expectations: v.optional(v.string()),
-      githubId: v.optional(v.string()),
-      lookingFor: v.optional(v.string()),
-      name: v.optional(v.string()),
-      organization: v.optional(v.string()),
-      socialLinks: v.optional(v.array(v.string())),
-      tags: v.optional(v.array(v.string())),
-      userId: v.id('users'),
-      locale: v.optional(v.string()),
-      displayNameLower: v.optional(v.string()),
-    }),
-  ),
+  returns: v.array(publicProfileValidator),
   handler: async (ctx, args) => {
+    if (!(await canSeePostId(ctx, args.postId))) return [];
+
     // 1. 먼저 게시물의 모든 댓글을 가져옴
     const comments = await ctx.db
       .query('comments')
@@ -76,7 +63,7 @@ export const getCommentAuthorProfiles = query({
         .first();
 
       if (profile) {
-        authorProfiles.push(profile);
+        authorProfiles.push(toPublicProfile(profile));
       }
     }
 
@@ -89,6 +76,8 @@ export const getCommentCount = query({
   args: { postId: v.id('posts') },
   returns: v.number(),
   handler: async (ctx, args) => {
+    if (!(await canSeePostId(ctx, args.postId))) return 0;
+
     const comments = await ctx.db
       .query('comments')
       .withIndex('by_post', (q) => q.eq('postId', args.postId))

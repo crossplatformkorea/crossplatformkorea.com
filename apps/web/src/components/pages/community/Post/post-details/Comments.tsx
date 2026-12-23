@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation } from 'convex/react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@convex/_generated/api';
@@ -11,13 +11,15 @@ import ConfirmDeleteModal from '@/components/modals/ConfirmDeleteModal';
 import { useAuthStore } from '@/stores/authStore';
 import { Button } from '../../../../uis/Button';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import CommentInput from '../../../../uis/CommentInput';
 import { toast } from 'sonner';
 import { userFacingErrorMessage } from '@/lib/errors';
 import { renderMentionsAndLinks } from '../../../../../utils/mentionUtils';
 import { createSignInHref } from '@/lib/authRedirect';
 import { useReducedMotion } from 'framer-motion';
 import { commentAnchorId } from '@/lib/notificationTarget';
+
+// Visitors who are not signed in never see the input.
+const CommentInput = lazy(() => import('../../../../uis/CommentInput'));
 
 interface CommentsProps {
   postId: Id<'posts'>;
@@ -198,16 +200,18 @@ export default function Comments({ postId, highlightCommentId }: CommentsProps) 
       {isAuthenticated ? (
         <form onSubmit={handleSubmitComment} className="mb-8">
           <div className="rounded-2xl border border-border/80 bg-card/40">
-            <CommentInput
-              value={comment}
-              onChange={handleCommentChange}
-              onSubmit={handleSubmitComment}
-              placeholder={t('comments.writePlaceholder')}
-              className="p-3 focus:outline-none focus:ring-2 focus:ring-primary/50 dark:focus:ring-primary/30"
-              disabled={isSubmitting}
-              rows={4}
-              maxLength={3000}
-            />
+            <Suspense fallback={<div className="h-[120px]" aria-hidden="true" />}>
+              <CommentInput
+                value={comment}
+                onChange={handleCommentChange}
+                onSubmit={handleSubmitComment}
+                placeholder={t('comments.writePlaceholder')}
+                className="p-3 focus:outline-none focus:ring-2 focus:ring-primary/50 dark:focus:ring-primary/30"
+                disabled={isSubmitting}
+                rows={4}
+                maxLength={3000}
+              />
+            </Suspense>
             <div
               className={cn(
                 'flex flex-wrap justify-between items-center gap-3 rounded-b-2xl p-3 border-t border-border/70 bg-muted/20',

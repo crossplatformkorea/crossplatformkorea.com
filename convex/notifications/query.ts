@@ -4,6 +4,9 @@ import { getAuthUserId } from '@convex-dev/auth/server';
 import { paginationOptsValidator } from 'convex/server';
 import { getNotificationTypeValidator } from '../utils';
 import { localizeNotification } from './localize';
+import { clampLimit } from '../validators';
+
+const UNREAD_COUNT_LIMIT = 100;
 
 // 사용자의 알림 목록 조회 (페이지네이션)
 export const getUserNotifications = query({
@@ -79,7 +82,9 @@ export const getUserNotifications = query({
         const triggeredByProfile = await ctx.db
           .query('userProfiles')
           .withIndex('by_user', (q) => q.eq('userId', notification.triggeredById))
-          .unique(); // 관련 포스트 정보 조회
+          .first();
+
+        // 관련 포스트 정보 조회
         let relatedPost = undefined;
         if (notification.postId) {
           const post = await ctx.db.get(notification.postId);
@@ -104,7 +109,7 @@ export const getUserNotifications = query({
         }
 
         const displayName =
-          triggeredByProfile?.displayName || triggeredByUser!.name || 'Unknown User';
+          triggeredByProfile?.displayName || triggeredByUser?.name || 'Unknown User';
 
         const localized = await localizeNotification(
           ctx,
@@ -132,7 +137,7 @@ export const getUserNotifications = query({
           title: localized.title,
           message: localized.message,
           triggeredBy: {
-            _id: triggeredByUser!._id,
+            _id: notification.triggeredById,
             displayName,
             avatarUrl: triggeredByProfile?.avatarUrl,
           },
@@ -163,7 +168,9 @@ export const getUnreadCount = query({
     const unreadNotifications = await ctx.db
       .query('notifications')
       .withIndex('by_userId_isRead', (q) => q.eq('userId', userId).eq('isRead', false))
-      .collect();
+      // Every page subscribes to this. The badge reads "99+" past 99, so counting
+      // further only costs reads.
+      .take(UNREAD_COUNT_LIMIT);
 
     return unreadNotifications.length;
   },
@@ -202,7 +209,7 @@ export const getRecentNotifications = query({
       return [];
     }
 
-    const limit = args.limit || 5;
+    const limit = clampLimit(args.limit, 5, 50);
     const notifications = await ctx.db
       .query('notifications')
       .withIndex('by_userId', (q) => q.eq('userId', userId))
@@ -215,9 +222,9 @@ export const getRecentNotifications = query({
         const triggeredByProfile = await ctx.db
           .query('userProfiles')
           .withIndex('by_user', (q) => q.eq('userId', notification.triggeredById))
-          .unique();
+          .first();
 
-        const name = triggeredByProfile?.displayName || triggeredByUser!.name || 'Unknown User';
+        const name = triggeredByProfile?.displayName || triggeredByUser?.name || 'Unknown User';
         const localized = await localizeNotification(ctx, notification, name, args.locale ?? 'en');
 
         return {
@@ -232,7 +239,7 @@ export const getRecentNotifications = query({
           commentId: notification.commentId,
           isRead: notification.isRead,
           triggeredByUser: {
-            _id: triggeredByUser!._id,
+            _id: notification.triggeredById,
             name,
             avatarUrl: triggeredByProfile?.avatarUrl,
           },

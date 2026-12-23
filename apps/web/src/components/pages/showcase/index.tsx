@@ -10,7 +10,6 @@ import { ShowcaseSkeletonGroup } from './ShowcaseSkeleton';
 import { cn } from '@/lib/utils';
 import { useTranslation } from 'react-i18next';
 import { useMetaTags } from '../../../hooks/useMetaTags';
-import { t } from '../../../lib/i18n';
 import { Button } from '../../uis/Button';
 import SignInAction from '../../uis/SignInAction';
 import CommunityPageHeader from '../../uis/CommunityPageHeader';
@@ -19,12 +18,11 @@ import { technologies } from './catalog';
 import { useAuthStore } from '@/stores/authStore';
 
 export default function ShowcasePage() {
-  // Apply showcase-specific meta tags
-  useMetaTags({
-    title: `${t('showcase.title')} - ${t('meta.title')}`,
-  });
-
   const { t: translate } = useTranslation();
+  useMetaTags({
+    title: `${translate('showcase.title')} | Cross-Platform Korea`,
+    description: translate('showcase.catalog.description'),
+  });
   const location = useLocation();
   const returnTo = `${location.pathname}${location.search}${location.hash}`;
   const [params, setParams] = useSearchParams();

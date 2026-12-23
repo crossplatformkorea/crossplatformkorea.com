@@ -1,0 +1,58 @@
+# The lockfile is `bun.lock`, and CI installs it with `--frozen-lockfile`. Only
+# the `bun` ecosystem updates that file, from the workspace root.
+version: 2
+
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Asia/Seoul
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    # Majors stay out of the groups, so each one is reviewed on its own.
+    groups:
+      # The client, the CLI and auth have to agree with the deployed backend.
+      convex:
+        patterns: ['convex', '@convex-dev/*', '@auth/*', 'convex-test']
+        update-types: [minor, patch]
+      docs:
+        patterns: ['@docusaurus/*', '@mdx-js/*']
+        update-types: [minor, patch]
+      tooling:
+        dependency-type: development
+        exclude-patterns: ['@docusaurus/*', 'convex-test']
+        update-types: [minor, patch]
+      app:
+        dependency-type: production
+        exclude-patterns: ['convex', '@convex-dev/*', '@auth/*', '@docusaurus/*', '@mdx-js/*']
+        update-types: [minor, patch]
+    ignore:
+      # 1.49 and later need Node 22, and CI runs Node 20. Remove this together
+      # with the Node upgrade.
+      - dependency-name: convex
+        versions: ['>=1.49.0']
+      # Held by `overrides` in package.json for the whole workspace.
+      - dependency-name: '@types/react'
+
+  # Security updates look for an npm project and edit package.json without
+  # bun.lock, so CI always rejects them. The alerts stay on the Security tab.
+  - package-ecosystem: npm
+    directories: [/, /apps/web, /apps/docs]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: '*'
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore(ci)
+    groups:
+      actions:
+        patterns: ['*']

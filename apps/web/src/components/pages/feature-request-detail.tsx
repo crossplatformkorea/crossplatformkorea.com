@@ -48,15 +48,14 @@ export default function FeatureRequestDetailPage() {
   useMetaTags(
     featureRequest
       ? {
-          title: `${featureRequest.title} | 기능 요청 | Cross-Platform Korea`,
+          title: `${featureRequest.title} | ${t('featureRequest.title')} | Cross-Platform Korea`,
           description:
-            featureRequest.description?.slice(0, 160) ||
-            `${featureRequest.title} - 크로스플랫폼 코리아 기능 요청`,
+            featureRequest.description?.slice(0, 160) || featureRequest.title,
           canonical: `/feature-request/${featureRequest._id}`,
           ogUrl: `/feature-request/${featureRequest._id}`,
           ogType: 'article',
         }
-      : undefined,
+      : { title: `${t('featureRequest.title')} | Cross-Platform Korea`, noindex: featureRequest === null },
   );
 
   const [commentContent, setCommentContent] = useState('');

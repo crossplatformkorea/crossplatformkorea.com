@@ -3,6 +3,7 @@ import { v } from 'convex/values';
 import { SHOWCASE_CATEGORIES } from '../constants';
 import { paginationOptsValidator } from 'convex/server';
 import { getAuthUserId } from '@convex-dev/auth/server';
+import { clampLimit } from '../validators';
 
 // Define a common showcase object validator for consistent return types
 // Update the validator to match the database schema (otherLinks as string)
@@ -32,7 +33,7 @@ const LIKED_USERS_RESOLVE_LIMIT = 12;
 export const getCategories = query({
   args: {},
   handler: async () => {
-    return SHOWCASE_CATEGORIES.sort((a, b) => a.order - b.order);
+    return [...SHOWCASE_CATEGORIES].sort((a, b) => a.order - b.order);
   },
 });
 
@@ -163,7 +164,7 @@ export const getFeaturedShowcases = query({
       .query('showcases')
       .filter((q) => q.eq(q.field('featured'), true))
       .order('desc')
-      .take(args.limit);
+      .take(clampLimit(args.limit, 10, 100));
 
     return showcases;
   },
@@ -174,7 +175,10 @@ export const getRecentShowcases = query({
   args: { limit: v.number() },
   returns: v.array(showcaseObjectValidator),
   handler: async (ctx, args) => {
-    const showcases = await ctx.db.query('showcases').order('desc').take(args.limit);
+    const showcases = await ctx.db
+      .query('showcases')
+      .order('desc')
+      .take(clampLimit(args.limit, 10, 100));
 
     return showcases;
   },
@@ -199,7 +203,7 @@ export const getPopularShowcases = query({
     showcases.sort((a, b) => (b.likeCount ?? 0) - (a.likeCount ?? 0));
 
     // 요청된 제한 수만큼만 반환
-    return showcases.slice(0, args.limit);
+    return showcases.slice(0, clampLimit(args.limit, 10, 100));
   },
 });
 

@@ -96,7 +96,8 @@ export default defineSchema({
     url: v.optional(v.string()), // Add URL field to store the direct access URL
   })
     .index('by_user', ['userId'])
-    .index('by_storage_id', ['storageId']),
+    .index('by_storage_id', ['storageId'])
+    .index('by_post', ['postId']),
   // 댓글 테이블 추가
   comments: defineTable({
     postId: v.id('posts'),
@@ -156,7 +157,10 @@ export default defineSchema({
     // Lets posts/announce.ts ask whether a user already holds a post's mention
     // notification without reading anything else that user was sent.
     .index('by_userId_postId_type_commentId', ['userId', 'postId', 'type', 'commentId'])
-    .index('by_type', ['type']),
+    .index('by_type', ['type'])
+    .index('by_post', ['postId'])
+    .index('by_comment', ['commentId'])
+    .index('by_showcase', ['showcaseId']),
 
   // 푸시 노티피케이션 구독 테이블
   pushSubscriptions: defineTable({
@@ -187,7 +191,9 @@ export default defineSchema({
     streamId: v.optional(v.string()),
     isStreaming: v.optional(v.boolean()),
     createdAt: v.string(),
-  }).index('by_conversation', ['conversationId']),
+  })
+    .index('by_conversation', ['conversationId'])
+    .index('by_stream', ['streamId']),
 
   apiKeys: defineTable({
     userId: v.id('users'),

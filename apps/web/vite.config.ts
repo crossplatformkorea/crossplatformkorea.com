@@ -32,7 +32,11 @@ export default defineConfig({
       output: {
         manualChunks: {
           // Core React libraries
-          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          'react-vendor': ['react', 'react-dom', 'react-dom/client', 'react-router-dom'],
+
+          // The backend client. Kept out of the entry so returning visitors only
+          // download application code again after a deploy.
+          'convex-vendor': ['convex/react', '@convex-dev/auth/react'],
 
           // UI and styling libraries
           'ui-vendor': ['@radix-ui/react-dialog', 'clsx', 'tailwind-merge', 'framer-motion'],

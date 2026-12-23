@@ -63,18 +63,18 @@ know.
 
 ## Why `index.html` must not be cached
 
-`firebase.json` rewrites `**` to `/index.html`, so a request for a file that
-does not exist is answered with the HTML shell at **200**, not a 404. A browser
-asking for a JavaScript chunk therefore receives HTML and tries to execute it,
-which throws before the app mounts and leaves a blank page with nothing obvious
-in the console.
-
-That turns a cached `index.html` into an outage. Every build emits
+A cached `index.html` turns a deploy into an outage. Every build emits
 content-hashed chunk names; a reader holding yesterday's `index.html` asks for
-yesterday's chunks, the rewrite hands back HTML, and the page is blank until
-the cache expires. With no `headers` block, responses were observed carrying
+yesterday's chunks, which the deploy removed, and the page is blank until the
+cache expires. With no `headers` block, responses were observed carrying
 `max-age=3600` — Firebase documents no default for static content — so the
 window was an hour after every deploy.
+
+`firebase.json` rewrites everything except `/assets/**` to `/index.html`, so a
+missing chunk is a real 404. It used to be answered with the HTML shell at
+**200**, which the browser then tried to execute as JavaScript. A tab that was
+already open during a deploy recovers by itself: `main.tsx` listens for
+`vite:preloadError` and reloads once.
 
 The `headers` block:
 
@@ -88,9 +88,9 @@ The `headers` block:
   added to `public/assets/` needs the same treatment, or a year-long cache on a
   filename that never changes will pin it.
 
-Note there is no `immutable`. Because headers match the request path before the
-rewrite, a request for a chunk that no longer exists still matches `/assets/**`
-and the HTML it gets back is cached under a `.js` URL.
+Note there is no `immutable`. Headers match the request path, not the result, so
+the answer for a chunk that no longer exists also matches `/assets/**` and can be
+cached under that `.js` URL.
 
 Dropping `immutable` buys less than it looks like, so it is worth knowing what
 it actually does. Firefox is the only browser it changes: Firefox revalidates
@@ -107,9 +107,10 @@ rewrites are first-match-wins, but `headers` is **last-match-wins** for a given
 header key (superstatic sets every matching rule in config order, so the last
 write survives). The catch-all goes first, specific rules after it.
 
-One thing this does not reach: `dist/sw.js` caches same-origin 200s into Cache
-Storage, which no HTTP header governs. A rewrite response stored there clears
-only when `CACHE_NAME` is bumped.
+One thing this does not reach: `dist/sw.js` keeps hashed assets in Cache Storage,
+which no HTTP header governs. It never stores HTML there and always loads pages
+from the network, falling back to `/offline.html` when there is none. Bump
+`CACHE_NAME` when its caching rules change; activation deletes every other cache.
 
 ## Rolling back
 

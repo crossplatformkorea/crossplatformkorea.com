@@ -20,8 +20,8 @@ describe('notificationHref', () => {
     expect(notificationHref({ postId: 'post123', showcaseId: 'show789' })).toBe('/post/post123');
   });
 
-  test('falls back to the showcase route', () => {
-    expect(notificationHref({ showcaseId: 'show789' })).toBe('/showcase/show789');
+  test('opens the showcase list, the only page a showcase entry appears on', () => {
+    expect(notificationHref({ showcaseId: 'show789' })).toBe('/showcase?collection=community');
   });
 
   test('opens the feature request a roadmap comment belongs to', () => {

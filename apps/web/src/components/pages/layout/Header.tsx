@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { getLocale, setLocale } from '@/lib/i18n';
 import { ThemeToggle } from '../../ThemeToggle';
 import NotificationBell from '../../uis/NotificationBell';
+import logo from '@/assets/logo.png';
 
 export interface HeaderProps {
   isSidebarOpen: boolean;
@@ -48,10 +49,10 @@ export function Header({ isSidebarOpen, toggleSidebar }: HeaderProps) {
         </button>
         <Link
           to="/"
-          aria-label={`${t('common.appName')} — ${t('navigation.home')}`}
+          aria-label={`CPK · ${t('common.appName')} — ${t('navigation.home')}`}
           className="flex min-w-0 items-center gap-2.5"
         >
-          <img src="/assets/logo.png" alt="" className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" />
+          <img src={logo} alt="" className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" />
           <span
             translate="no"
             className="hidden whitespace-nowrap text-xs font-bold tracking-tight sm:inline sm:text-base"

@@ -5,6 +5,10 @@ import { internal } from "../_generated/api";
 import { Id } from "../_generated/dataModel";
 import { ConvexError } from 'convex/values';
 import { ErrorCode } from '../constants';
+import { MAX_COMMENT_LENGTH } from '../validators';
+
+const MAX_FEATURE_TITLE_LENGTH = 120;
+const MAX_FEATURE_DESCRIPTION_LENGTH = 5000;
 
 // Add a new feature request
 export const add = mutation({
@@ -13,7 +17,8 @@ export const add = mutation({
     description: v.string(),
   },
   handler: async (ctx, args) => {
-    const { title, description } = args;
+    const title = args.title.trim();
+    const description = args.description.trim();
 
     // Get the user's identity
     const userId = await getAuthUserId(ctx);
@@ -28,33 +33,28 @@ export const add = mutation({
     const userEmail = identity.email || undefined;
 
     // Validate inputs
-    if (title.trim().length < 3) {
-      console.error("Title too short");
+    if (title.length < 3) {
       throw new ConvexError(ErrorCode.FEATURE_TITLE_TOO_SHORT);
     }
-
-    try {
-      // Log the database object we're trying to create
-      const featureRequestData = {
-        title,
-        description,
-        votes: 1,
-        status: "requested",
-        userId,
-        userEmail, // This will now be string | undefined instead of string | null
-        // Track who already voted (starting with the creator)
-        voterIds: [userId],
-      };
-      // Create new feature request
-      const id = await ctx.db.insert("featureRequests", featureRequestData);
-
-      console.log("Feature request created with ID:", id);
-
-      return { id, success: true };
-    } catch (error) {
-      console.error("Error creating feature request:", error);
-      throw error;
+    if (title.length > MAX_FEATURE_TITLE_LENGTH) {
+      throw new ConvexError(ErrorCode.FEATURE_TITLE_TOO_LONG);
     }
+    if (description.length > MAX_FEATURE_DESCRIPTION_LENGTH) {
+      throw new ConvexError(ErrorCode.FEATURE_DESCRIPTION_TOO_LONG);
+    }
+
+    const id = await ctx.db.insert("featureRequests", {
+      title,
+      description,
+      votes: 1,
+      status: "requested",
+      userId,
+      userEmail,
+      // Track who already voted (starting with the creator)
+      voterIds: [userId],
+    });
+
+    return { id, success: true };
   },
 });
 
@@ -161,6 +161,9 @@ export const addComment = mutation({
     if (args.content.trim().length < 1) {
       throw new ConvexError(ErrorCode.COMMENT_EMPTY);
     }
+    if (args.content.trim().length > MAX_COMMENT_LENGTH) {
+      throw new ConvexError(ErrorCode.COMMENT_TOO_LONG);
+    }
 
     // Create comment
     const commentId = await ctx.db.insert("featureRequestComments", {
@@ -182,7 +185,7 @@ export const addComment = mutation({
       const commenterProfile = await ctx.db
         .query("userProfiles")
         .withIndex("by_user", (q) => q.eq("userId", userId))
-        .unique();
+        .first();
 
       const commenterName = commenterProfile?.displayName || "Someone";
 
@@ -190,7 +193,7 @@ export const addComment = mutation({
       const authorProfile = await ctx.db
         .query("userProfiles")
         .withIndex("by_user", (q) => q.eq("userId", featureRequestAuthorId))
-        .unique();
+        .first();
 
       const authorLocale = authorProfile?.locale || "en";
 

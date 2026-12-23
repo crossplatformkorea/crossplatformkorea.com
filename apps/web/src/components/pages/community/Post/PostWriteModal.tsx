@@ -18,6 +18,7 @@ import {
 import { useQuery, useMutation, useAction } from 'convex/react';
 import { useTranslation } from 'react-i18next';
 import { cn, devLog, devConsole, isImeComposing } from '../../../../lib/utils';
+import { userFacingErrorMessage } from '@/lib/errors';
 import { Id } from '@convex/_generated/dataModel';
 import { MAX_FILE_SIZE, MAX_FILE_SIZE_READABLE } from '../../../../constants';
 import { DEFAULT_CATEGORY } from '@convex/constants';
@@ -233,7 +234,7 @@ export default function PostWriteModal({
     if (!isEditMode) {
       setTitle('');
       setContent('');
-      setCategory(defaultCategory || 'GENERAL');
+      setCategory(defaultCategory || DEFAULT_CATEGORY);
       setTags([]);
       setSelectedThumbnail('');
       setYoutubeUrl('');
@@ -517,9 +518,11 @@ export default function PostWriteModal({
 
       const publishAtUtc = publishAtLocal.trim() ? seoulLocalToUtcIso(publishAtLocal) : undefined;
       const status = saveAsDraft ? 'draft' : resolvePostStatus({ publishAt: publishAtUtc });
+      // An omitted field means "leave unchanged" to updatePost, so a cleared one is
+      // sent as an empty string. Otherwise a removed video or schedule comes back.
       const scheduling = {
-        youtubeUrl: youtubeUrl.trim() || undefined,
-        publishAt: publishAtUtc,
+        youtubeUrl: youtubeUrl.trim(),
+        publishAt: publishAtUtc ?? '',
         status,
       };
 
@@ -556,7 +559,12 @@ export default function PostWriteModal({
       onClose();
     } catch (error) {
       devConsole.error(isEditMode ? 'Error updating post:' : 'Error creating post:', error);
-      setError(isEditMode ? t('errors.postUpdateFailed') : t('errors.postCreationFailed'));
+      setError(
+        userFacingErrorMessage(
+          error,
+          t(isEditMode ? 'errors.postUpdateFailed' : 'errors.postCreationFailed'),
+        ),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -633,7 +641,7 @@ export default function PostWriteModal({
       }
 
       // Return HTML img tag instead of markdown image syntax
-      return `<img src="${saveResult.url}" alt="${file.name}" width="300" />`;
+      return `<img src="${saveResult.url}" alt="${file.name.replace(/["<>&]/g, ' ')}" width="300" />`;
     } catch (err) {
       devConsole.error('Error uploading file:', err);
       setError(t('errors.imageUploadFailed'));

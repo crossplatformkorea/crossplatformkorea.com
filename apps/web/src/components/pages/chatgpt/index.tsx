@@ -8,14 +8,16 @@ import { useAuthStore } from '@/stores/authStore';
 import { cn, devConsole } from '@/lib/utils';
 import { userFacingErrorMessage } from '@/lib/errors';
 import { Id } from '@convex/_generated/dataModel';
-import { t } from '@/lib/i18n';
+import { getLocale, t } from '@/lib/i18n';
 import { MessageList } from './MessageList';
 import { ApiKeyDialog } from './ApiKeyDialog';
 import { ChatInput } from './ChatInput';
 import { GptModel, GPT_MODELS } from './types';
+import { useMetaTags } from '@/hooks/useMetaTags';
 
 export default function ChatGptPage() {
   const { isAuthenticated, isLoading, requireAuth } = useAuthStore();
+  useMetaTags({ title: `${t('chat.title')} | Cross-Platform Korea`, noindex: true });
   const [selectedConversationId, setSelectedConversationId] = useState<Id<'conversations'> | null>(
     null,
   );
@@ -152,6 +154,8 @@ export default function ChatGptPage() {
             <div className="border-b border-gray-200 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-900 p-3 flex justify-center">
               <div className="relative">
                 <button
+                  type="button"
+                  aria-expanded={showModelDropdown}
                   onClick={() => setShowModelDropdown(!showModelDropdown)}
                   className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 dark:text-zinc-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
                 >
@@ -160,7 +164,7 @@ export default function ChatGptPage() {
                   </span>
                   <ChevronDown
                     size={16}
-                    className={`transition-transform ${showModelDropdown ? 'rotate-180' : ''}`}
+                    className={cn('transition-transform', showModelDropdown && 'rotate-180')}
                   />
                 </button>
 
@@ -267,6 +271,7 @@ export default function ChatGptPage() {
                 size="sm"
                 onClick={() => setIsApiKeyDialogOpen(true)}
                 title={t('chat.apiKey.title')}
+                aria-label={t('chat.apiKey.title')}
                 className="text-gray-600 dark:text-zinc-400 hover:text-gray-800 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-zinc-800"
               >
                 <Settings size={16} />
@@ -287,27 +292,29 @@ export default function ChatGptPage() {
               <div
                 key={conversation._id}
                 className={cn(
-                  'p-3 border-b border-gray-100 dark:border-zinc-800 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800 group flex items-center justify-between',
+                  'p-3 border-b border-gray-100 dark:border-zinc-800 hover:bg-gray-50 dark:hover:bg-zinc-800 group flex items-center justify-between',
                   selectedConversationId === conversation._id && 'bg-gray-100 dark:bg-zinc-800',
                 )}
-                onClick={() => setSelectedConversationId(conversation._id)}
               >
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate text-gray-900 dark:text-white">
+                <button
+                  type="button"
+                  aria-current={selectedConversationId === conversation._id || undefined}
+                  onClick={() => setSelectedConversationId(conversation._id)}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <span className="block truncate text-sm font-medium text-gray-900 dark:text-white">
                     {conversation.title}
-                  </p>
-                  <p className="text-xs text-gray-500 dark:text-zinc-400">
-                    {new Date(conversation.updatedAt).toLocaleDateString()}
-                  </p>
-                </div>
+                  </span>
+                  <span className="block text-xs text-gray-500 dark:text-zinc-400">
+                    {new Date(conversation.updatedAt).toLocaleDateString(getLocale())}
+                  </span>
+                </button>
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="opacity-0 group-hover:opacity-100 p-1 h-auto text-gray-400 dark:text-zinc-500 hover:text-red-600 dark:hover:text-red-400"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void handleDeleteConversation(conversation._id);
-                  }}
+                  aria-label={`${t('common.delete')} · ${conversation.title}`}
+                  className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 p-1 h-auto text-gray-400 dark:text-zinc-500 hover:text-red-600 dark:hover:text-red-400"
+                  onClick={() => void handleDeleteConversation(conversation._id)}
                 >
                   <Trash2 size={14} />
                 </Button>

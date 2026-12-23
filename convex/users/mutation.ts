@@ -1,14 +1,86 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
-import { mutation } from '../_generated/server';
+import { mutation, type MutationCtx } from '../_generated/server';
 import { ConvexError, v } from 'convex/values';
 import { Doc, Id } from '../_generated/dataModel';
 import { ErrorCode } from '../constants';
-import { validateUsername, normalizeUsername } from '../validators';
+import {
+  isSupportedLocale,
+  localeValidator,
+  normalizeSocialLinks,
+  normalizeUsername,
+  validateUsername,
+} from '../validators';
+
+/** Upper bound on numbered suffixes tried before falling back to a random one. */
+const NAME_SUFFIX_ATTEMPTS = 20;
+
+/**
+ * Profile URLs are lowercase, so names differing only by case share an address.
+ * Look the name up by its normalized key, plus the exact key for rows written
+ * before that field was backfilled.
+ */
+async function isDisplayNameTaken(
+  ctx: MutationCtx,
+  displayName: string,
+  userId: Id<'users'>,
+): Promise<boolean> {
+  const byLower = await ctx.db
+    .query('userProfiles')
+    .withIndex('by_display_name_lower', (q) => q.eq('displayNameLower', displayName.toLowerCase()))
+    .filter((q) => q.neq(q.field('userId'), userId))
+    .first();
+  if (byLower) return true;
+
+  const byExact = await ctx.db
+    .query('userProfiles')
+    .withIndex('by_display_name', (q) => q.eq('displayName', displayName))
+    .filter((q) => q.neq(q.field('userId'), userId))
+    .first();
+  return byExact !== null;
+}
+
+/** Pick a free display name for a profile created without the user choosing one. */
+async function availableDisplayName(
+  ctx: MutationCtx,
+  preferred: string | undefined,
+  userId: Id<'users'>,
+): Promise<string> {
+  const base = preferred?.trim();
+  if (base) {
+    if (!(await isDisplayNameTaken(ctx, base, userId))) return base;
+    for (let suffix = 2; suffix <= NAME_SUFFIX_ATTEMPTS; suffix++) {
+      const candidate = `${base}-${suffix}`;
+      if (!(await isDisplayNameTaken(ctx, candidate, userId))) return candidate;
+    }
+  }
+  return `User-${Math.random().toString(36).substring(2, 10)}`;
+}
+
+/**
+ * The address the sign-in provider verified. Never take it from the client: the
+ * companion worker resolves post authors through `by_email`, so a caller naming
+ * someone else's address could attach itself to that lookup.
+ */
+function accountEmail(user: Doc<'users'>): string {
+  return user.email ?? `user_${user._id}@example.com`;
+}
+
+function validatedDisplayName(input: string): string {
+  const normalized = normalizeUsername(input);
+  const validation = validateUsername(normalized);
+  if (!validation.isValid) {
+    throw new ConvexError(validation.error ?? ErrorCode.DISPLAY_NAME_REQUIRED);
+  }
+  return normalized;
+}
 
 // Create or update a user profile after authentication
 export const createOrUpdateUser = mutation({
   args: {
-    email: v.string(),
+    // Accepted for clients that still send them, and ignored: the email comes
+    // from the account and nothing reads the provider id.
+    email: v.optional(v.string()),
+    githubId: v.optional(v.string()),
     name: v.optional(v.string()),
     realName: v.optional(v.string()),
     displayName: v.optional(v.string()),
@@ -19,230 +91,78 @@ export const createOrUpdateUser = mutation({
     tags: v.optional(v.array(v.string())),
     socialLinks: v.optional(v.array(v.string())),
     locale: v.optional(v.string()), // locale 필드 추가
-    githubId: v.optional(v.string()), // githubId 필드 추가
   },
-  returns: v.union(
-    v.object({
-      profileId: v.id('userProfiles'),
-      success: v.boolean(),
-    }),
-    v.object({
-      profileId: v.id('userProfiles'),
-      success: v.boolean(),
-      errorCode: v.string(),
-    }),
-  ),
+  returns: v.object({
+    profileId: v.id('userProfiles'),
+    success: v.boolean(),
+  }),
   handler: async (ctx, args) => {
-    // Get authenticated user ID using getAuthUserId
     const userId = await getAuthUserId(ctx);
-    if (!userId) {
-      throw new Error('Not authenticated');
+    const user = userId ? await ctx.db.get(userId) : null;
+    if (!userId || !user) {
+      throw new ConvexError(ErrorCode.AUTH_REQUIRED);
     }
 
-    // Get GitHub username from auth identity if available
-    let githubId = args.githubId;
-    try {
-      const identity = await ctx.auth.getUserIdentity();
-      if (identity?.tokenIdentifier.startsWith('github|')) {
-        // GitHub OAuth provides the username in the identity information
-        if (identity.nickname) {
-          // Use the nickname which is the GitHub username
-          githubId = identity.nickname;
-        } else if (identity.tokenIdentifier) {
-          // Fallback: Extract GitHub user ID from tokenIdentifier (format: 'github|12345')
-          const extractedId = identity.tokenIdentifier.split('|')[1];
-          if (extractedId) {
-            githubId = extractedId;
-          }
-        }
-      }
-    } catch (error) {
-      console.error('Failed to get GitHub username from auth:', error);
+    const requestedName = args.displayName?.trim();
+    const displayName = requestedName ? validatedDisplayName(requestedName) : undefined;
+    if (displayName && (await isDisplayNameTaken(ctx, displayName, userId))) {
+      throw new ConvexError(ErrorCode.DISPLAY_NAME_TAKEN);
     }
 
-    // Prioritize displayName from args, fallback to name, or generate
-    let userDisplayName = args.displayName || args.name;
-
-    // Normalize displayName (replace spaces and special characters with hyphens)
-    if (userDisplayName) {
-      userDisplayName = normalizeUsername(userDisplayName);
-    }
-
-    if (!userDisplayName) {
-      try {
-        // Generate a unique GitHub-style nickname
-        let nickname = '';
-        let isUnique = false;
-
-        while (!isUnique) {
-          nickname = 'User' + Math.floor(Math.random() * 100000);
-
-          const existingWithName = await ctx.db
-            .query('userProfiles')
-            .filter((q) => q.eq(q.field('displayName'), nickname))
-            .first();
-
-          if (!existingWithName) {
-            isUnique = true;
-          }
-        }
-
-        userDisplayName = nickname;
-      } catch (error) {
-        console.error('Failed to generate unique nickname:', error);
-        // Fallback to a basic name if generation fails
-        userDisplayName = 'User' + Math.floor(Math.random() * 10000);
-      }
-    } else {
-      // Validate username format first
-      const validation = validateUsername(userDisplayName);
-      if (!validation.isValid) {
-        return {
-          profileId: '' as Id<'userProfiles'>, // Empty ID as placeholder
-          success: false,
-          errorCode: validation.error || 'errors.username.invalidCharacters',
-        };
-      }
-
-      // Check if the display name is already taken by another user
-      const existingWithName = await ctx.db
-        .query('userProfiles')
-        .filter((q) =>
-          q.and(
-            q.eq(q.field('displayName'), userDisplayName as string),
-            q.neq(q.field('userId'), userId as Id<'users'>),
-          ),
-        )
-        .first();
-
-      if (existingWithName) {
-        return {
-          profileId: '' as Id<'userProfiles'>, // Empty ID as placeholder
-          success: false,
-          errorCode: ErrorCode.DISPLAY_NAME_TAKEN,
-        };
-      }
-    }
-
-    // Check if user profile already exists
+    const socialLinks = normalizeSocialLinks(args.socialLinks);
     const existingProfile = await ctx.db
       .query('userProfiles')
-      .withIndex('by_user', (q) => q.eq('userId', userId as Id<'users'>))
+      .withIndex('by_user', (q) => q.eq('userId', userId))
       .first();
 
     if (existingProfile) {
-      // Update existing profile with provided fields
       const updateFields: Partial<Doc<'userProfiles'>> = {};
-
-      // Basic fields - now check for displayName uniqueness
-      if (args.displayName && args.displayName.trim() !== '') {
-        // Normalize displayName (replace spaces and special characters with hyphens)
-        const normalizedDisplayName = normalizeUsername(args.displayName);
-
-        // Validate username format first
-        const validation = validateUsername(normalizedDisplayName);
-        if (!validation.isValid) {
-          return {
-            profileId: existingProfile._id,
-            success: false,
-            errorCode: validation.error || 'errors.username.invalidCharacters',
-          };
-        }
-
-        // Only check uniqueness if display name is changing
-        if (normalizedDisplayName !== existingProfile.displayName) {
-          // Check if the display name is already taken by another user
-          const existingWithName = await ctx.db
-            .query('userProfiles')
-            .filter((q) =>
-              q.and(
-                q.eq(q.field('displayName'), normalizedDisplayName),
-                q.neq(q.field('userId'), userId as Id<'users'>),
-              ),
-            )
-            .first();
-
-          if (existingWithName) {
-            return {
-              profileId: existingProfile._id,
-              success: false,
-              errorCode: ErrorCode.DISPLAY_NAME_TAKEN,
-            };
-          }
-        }
-
-        console.log('Updating displayName to:', normalizedDisplayName);
-        updateFields.displayName = normalizedDisplayName;
-      } else if (args.name && args.name.trim() !== '') {
-        // Normalize name if using it as displayName
-        const normalizedName = normalizeUsername(args.name);
-
-        // Validate name as username if using it as displayName
-        const validation = validateUsername(normalizedName);
-        if (!validation.isValid) {
-          return {
-            profileId: existingProfile._id,
-            success: false,
-            errorCode: validation.error || 'errors.username.invalidCharacters',
-          };
-        }
-
-        console.log('Updating displayName from name:', normalizedName);
-        updateFields.displayName = normalizedName;
+      if (displayName) {
+        updateFields.displayName = displayName;
+        // The profile page looks people up by this key; a rename that leaves it
+        // behind breaks the member's own URL.
+        updateFields.displayNameLower = displayName.toLowerCase();
       }
       if (args.description !== undefined) updateFields.description = args.description;
-
-      // 추가 필드
       if (args.realName !== undefined) updateFields.name = args.realName;
       if (args.organization !== undefined) updateFields.organization = args.organization;
-
-      // New fields - use GitHub ID from auth if available
-      if (githubId !== undefined) updateFields.githubId = githubId;
       if (args.lookingFor !== undefined) updateFields.lookingFor = args.lookingFor;
       if (args.expectations !== undefined) updateFields.expectations = args.expectations;
       if (args.tags !== undefined) updateFields.tags = args.tags;
-      if (args.socialLinks !== undefined) updateFields.socialLinks = args.socialLinks;
+      if (socialLinks !== undefined) updateFields.socialLinks = socialLinks;
 
-      // Only update if there are fields to update
       if (Object.keys(updateFields).length > 0) {
         await ctx.db.patch(existingProfile._id, updateFields);
       }
 
-      return {
-        profileId: existingProfile._id,
-        success: true,
-      };
+      return { profileId: existingProfile._id, success: true };
     }
 
-    // Create a new user profile with all fields
-    console.log('Creating new profile with displayName:', userDisplayName);
-
+    const newDisplayName =
+      displayName ?? (await availableDisplayName(ctx, normalizeUsername(args.name ?? ''), userId));
     const profileId = await ctx.db.insert('userProfiles', {
-      userId: userId as Id<'users'>,
-      email: args.email,
-      displayName: userDisplayName,
-      displayNameLower: userDisplayName.toLowerCase(),
+      userId,
+      email: accountEmail(user),
+      displayName: newDisplayName,
+      displayNameLower: newDisplayName.toLowerCase(),
       name: args.realName, // 실명
       organization: args.organization, // 소속
       description: args.description || '',
-      githubId, // Use GitHub ID from auth if available
       lookingFor: args.lookingFor,
       expectations: args.expectations,
       tags: args.tags,
-      socialLinks: args.socialLinks,
+      socialLinks,
+      locale: isSupportedLocale(args.locale) ? args.locale : undefined,
     });
 
-    return {
-      profileId,
-      success: true,
-    };
+    return { profileId, success: true };
   },
 });
 
 // locale만 업데이트하는 가벼운 mutation
 export const updateUserLocale = mutation({
   args: {
-    locale: v.string(),
+    locale: localeValidator,
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -282,7 +202,7 @@ export const updateProfile = mutation({
     displayName: v.string(),
     description: v.optional(v.string()),
     avatarUrl: v.optional(v.string()),
-    githubId: v.optional(v.string()),
+    githubId: v.optional(v.string()), // accepted from older clients, ignored
     socialLinks: v.optional(v.array(v.string())),
     tags: v.optional(v.array(v.string())),
     lookingFor: v.optional(v.string()),
@@ -296,15 +216,7 @@ export const updateProfile = mutation({
       throw new Error('Authentication required');
     }
 
-    // Normalize and validate username format
-    const normalizedDisplayName = normalizeUsername(args.displayName);
-    const validation = validateUsername(normalizedDisplayName);
-    if (!validation.isValid) {
-      throw new ConvexError(validation.error || ErrorCode.DISPLAY_NAME_REQUIRED);
-    }
-
-    // Replace the displayName with normalized version
-    args.displayName = normalizedDisplayName;
+    const displayName = validatedDisplayName(args.displayName);
 
     // 사용자 프로필 조회
     const userProfile = await ctx.db
@@ -316,36 +228,39 @@ export const updateProfile = mutation({
       throw new Error('User profile not found');
     }
 
-    // Check if displayName is changing and if the new name is available
-    if (args.displayName !== userProfile.displayName) {
-      // 프로필 URL은 소문자라 대소문자만 다른 이름은 같은 주소로 충돌한다.
-      // 정규화 키로 인덱스 조회해서 전체 스캔 없이 그 충돌까지 막는다.
-      const existingWithName = await ctx.db
-        .query('userProfiles')
-        .withIndex('by_display_name_lower', (q) =>
-          q.eq('displayNameLower', args.displayName.toLowerCase()),
-        )
-        .filter((q) => q.neq(q.field('userId'), userId))
-        .first();
-
-      if (existingWithName) {
-        throw new ConvexError(ErrorCode.DISPLAY_NAME_TAKEN);
-      }
+    if (
+      displayName !== userProfile.displayName &&
+      (await isDisplayNameTaken(ctx, displayName, userId))
+    ) {
+      throw new ConvexError(ErrorCode.DISPLAY_NAME_TAKEN);
     }
 
     // 프로필 업데이트
     await ctx.db.patch(userProfile._id, {
-      displayName: args.displayName,
-      displayNameLower: args.displayName.toLowerCase(),
+      displayName,
+      displayNameLower: displayName.toLowerCase(),
       description: args.description,
       avatarUrl: args.avatarUrl,
-      githubId: args.githubId,
-      socialLinks: args.socialLinks,
+      socialLinks: normalizeSocialLinks(args.socialLinks),
       tags: args.tags,
       lookingFor: args.lookingFor,
       expectations: args.expectations,
-      locale: args.locale, // locale 필드 포함
+      ...(isSupportedLocale(args.locale) ? { locale: args.locale } : {}),
     });
+
+    // The client only knows the avatar's URL, not its storage id, so the
+    // replaced upload has to be cleaned up here or it stays in storage forever.
+    if (userProfile.avatarUrl && userProfile.avatarUrl !== args.avatarUrl) {
+      const previousUpload = await ctx.db
+        .query('files')
+        .withIndex('by_user', (q) => q.eq('userId', userId))
+        .filter((q) => q.eq(q.field('url'), userProfile.avatarUrl))
+        .first();
+      if (previousUpload && !previousUpload.postId) {
+        await ctx.storage.delete(previousUpload.storageId);
+        await ctx.db.delete(previousUpload._id);
+      }
+    }
 
     return null;
   },
@@ -372,7 +287,7 @@ export const ensureUserProfile = mutation({
     }
 
     // 사용자 정보 가져오기
-    const user = await ctx.db.get(userId as Id<'users'>);
+    const user = await ctx.db.get(userId);
     if (!user) {
       return null; // 사용자가 없으면 아무것도 하지 않음
     }
@@ -380,7 +295,7 @@ export const ensureUserProfile = mutation({
     // 기존 프로필 확인
     const existingProfile = await ctx.db
       .query('userProfiles')
-      .withIndex('by_user', (q) => q.eq('userId', userId as Id<'users'>))
+      .withIndex('by_user', (q) => q.eq('userId', userId))
       .first();
 
     if (existingProfile) {
@@ -390,29 +305,17 @@ export const ensureUserProfile = mutation({
       };
     }
 
-    // 기본 사용자 정보 추출
-    const email = user.email || `user_${Math.random().toString(36).substring(2, 9)}@example.com`;
-
-    // OAuth 정보에서 추가 데이터 가져오기
-    const authInfo = await ctx.auth.getUserIdentity();
-    const tokenIdentifier = authInfo?.tokenIdentifier;
-    const githubId = tokenIdentifier?.split('|')[1] || undefined;
-
-    // GitHub OAuth에서 제공하는 정보 활용
-    const nickname = user.name || githubId || null;
-
-    // 고유한 displayName 생성
-    const displayName = nickname || `User_${Math.random().toString(36).substring(2, 7)}`;
+    // GitHub 이름은 이미 쓰이고 있을 수 있다. 그대로 저장하면 두 사람이 같은
+    // 프로필 주소를 공유하게 되므로 비어 있는 이름을 고른다.
+    const displayName = await availableDisplayName(ctx, user.name, userId);
 
     // 프로필 생성
     const profileId = await ctx.db.insert('userProfiles', {
-      userId: userId as Id<'users'>,
-      email: email,
-      displayName: displayName,
+      userId,
+      email: accountEmail(user),
+      displayName,
       displayNameLower: displayName.toLowerCase(),
-      // 추가 필드
       avatarUrl: user.image,
-      githubId,
     });
 
     return {

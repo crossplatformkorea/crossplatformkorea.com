@@ -42,6 +42,13 @@ function rfc822(epochMs: number): string {
   return new Date(epochMs).toUTCString();
 }
 
+/** RSS requires an enclosure type; uploads without an extension are read as JPEG. */
+function imageType(url: string): string {
+  const extension = /\.(png|webp|gif|avif|svg)(?:[?#]|$)/i.exec(url)?.[1]?.toLowerCase();
+  if (extension === 'svg') return 'image/svg+xml';
+  return extension ? `image/${extension}` : 'image/jpeg';
+}
+
 /**
  * Build a plain-text excerpt from post markdown: strip code fences, images,
  * HTML tags, link syntax, list markers, and other markdown punctuation, then
@@ -97,7 +104,10 @@ export function rssPlugin(options: RssOptions): Plugin {
           if (posts) {
             items = posts.map((post) => {
               const path = post.slug || post._id;
-              const link = `${hostname}/post/${path}`;
+              const link = `${hostname}/post/${encodeURIComponent(path)}`;
+              // Readers key on the guid. Encoding it too would show every
+              // subscriber the whole feed as unread, so it keeps its old form.
+              const guid = `${hostname}/post/${path}`;
               const excerpt = buildExcerpt(post.content || '');
               // When it went public, not when it was drafted — readers sort
               // on pubDate, so a scheduled post dated at creation lands weeks
@@ -111,13 +121,13 @@ export function rssPlugin(options: RssOptions): Plugin {
                 ? `    <dc:creator>${cdata(post.authorName)}</dc:creator>`
                 : '';
               const enclosure = post.thumbnail
-                ? `    <enclosure url="${escapeXml(post.thumbnail)}" type="image/jpeg" length="0" />`
+                ? `    <enclosure url="${escapeXml(post.thumbnail)}" type="${imageType(post.thumbnail)}" length="0" />`
                 : '';
 
               return `  <item>
     <title>${cdata(post.title)}</title>
     <link>${escapeXml(link)}</link>
-    <guid isPermaLink="true">${escapeXml(link)}</guid>
+    <guid isPermaLink="true">${escapeXml(guid)}</guid>
     <pubDate>${pubDate}</pubDate>
 ${categories}
 ${creator}

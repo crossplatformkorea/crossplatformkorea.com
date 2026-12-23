@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 
 const DEFAULT_OG_IMAGE = '/og-preview.jpg';
 const DEFAULT_SITE_AUTHOR = 'Cross-Platform Korea';
+/** Open Graph wants language_TERRITORY; a bare language code is ignored. */
+const OG_LOCALES: Record<string, string> = { ko: 'ko_KR', en: 'en_US', ja: 'ja_JP' };
 
 interface MetaTagsConfig {
   title?: string;
@@ -57,13 +59,18 @@ export function useMetaTags(config?: MetaTagsConfig) {
     // so stale values from the previous route never bleed through.
     updateMetaTag('og:title', config?.ogTitle || title);
     updateMetaTag('og:description', config?.ogDescription || description);
-    updateMetaTag('og:locale', i18n.language);
+    updateMetaTag('og:locale', OG_LOCALES[i18n.language.slice(0, 2)] ?? OG_LOCALES.en);
     updateMetaTag('og:type', config?.ogType || 'website');
     updateMetaTag('og:site_name', t('common.appName'));
 
     const ogImage = config?.ogImage || DEFAULT_OG_IMAGE;
     updateMetaTag('og:image', absoluteUrl(ogImage));
     updateMetaTag('og:image:alt', config?.ogTitle || title);
+    if (config?.ogImage) {
+      // index.html states the size of the default image only.
+      removeMetaTag('og:image:width');
+      removeMetaTag('og:image:height');
+    }
 
     const ogUrl =
       config?.ogUrl ??

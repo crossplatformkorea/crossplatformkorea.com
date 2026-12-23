@@ -1,0 +1,160 @@
+import { describe, expect, test } from 'bun:test';
+import { api } from '../../convex/_generated/api';
+import { addMember, createBackend, postFields } from './setup';
+
+const PRIVATE_FIELDS = ['email', 'name', 'locale', 'githubId', 'displayNameLower'];
+
+describe('public profiles', () => {
+  test('never expose private fields to other people', async () => {
+    const t = createBackend();
+    const { userId, as } = await addMember(t, 'Ada');
+    const postId = await t.run((ctx) =>
+      ctx.db.insert('posts', { ...postFields, authorId: userId }),
+    );
+    await as.mutation(api.comments.mutation.addComment, { postId, content: 'hi' });
+
+    const profile = await t.query(api.users.query.getProfile, { userId });
+    const batch = await t.query(api.users.query.getProfilesByUserIds, { userIds: [userId] });
+    const [commenter] = await t.query(api.comments.query.getCommentAuthorProfiles, { postId });
+
+    for (const view of [profile, batch[userId], commenter]) {
+      expect(view?.displayName).toBe('Ada');
+      for (const field of PRIVATE_FIELDS) expect(view).not.toHaveProperty(field);
+    }
+  });
+
+  test('the owner still reads their own email', async () => {
+    const t = createBackend();
+    const { as } = await addMember(t, 'Ada');
+    const me = await as.query(api.users.query.currentUser, {});
+    expect(me?.profile?.email).toBe('ada@example.com');
+  });
+});
+
+describe('createOrUpdateUser', () => {
+  test('takes the email from the account, not from the caller', async () => {
+    const t = createBackend();
+    const userId = await t.run((ctx) => ctx.db.insert('users', { email: 'real@example.com' }));
+    await t
+      .withIdentity({ subject: `${userId}|session` })
+      .mutation(api.users.mutation.createOrUpdateUser, {
+        email: 'someone-else@example.com',
+        displayName: 'grace',
+      });
+    const saved = await t.run((ctx) => ctx.db.query('userProfiles').first());
+    expect(saved?.email).toBe('real@example.com');
+  });
+
+  test('keeps the profile reachable by URL after a rename', async () => {
+    const t = createBackend();
+    const { userId, as } = await addMember(t, 'Ada');
+    await as.mutation(api.users.mutation.createOrUpdateUser, { displayName: 'lovelace' });
+    const found = await t.query(api.users.query.getProfileByDisplayName, {
+      displayName: 'lovelace',
+    });
+    expect(found?.userId).toBe(userId);
+  });
+
+  test('rejects a name another member uses in a different case', async () => {
+    const t = createBackend();
+    await addMember(t, 'Ada');
+    const { as } = await addMember(t, 'Grace');
+    await expect(
+      as.mutation(api.users.mutation.createOrUpdateUser, { displayName: 'ada' }),
+    ).rejects.toThrow('errors.profile.displayNameTaken');
+  });
+
+  test('requires sign-in', async () => {
+    const t = createBackend();
+    await expect(
+      t.mutation(api.users.mutation.createOrUpdateUser, { displayName: 'ada' }),
+    ).rejects.toThrow('errors.auth.required');
+  });
+});
+
+test('ensureUserProfile gives a second person with the same name their own address', async () => {
+  const t = createBackend();
+  await addMember(t, 'Ada');
+  const userId = await t.run((ctx) => ctx.db.insert('users', { name: 'Ada' }));
+  await t
+    .withIdentity({ subject: `${userId}|session` })
+    .mutation(api.users.mutation.ensureUserProfile, {});
+  const found = await t.query(api.users.query.getProfileByDisplayName, { displayName: 'ada-2' });
+  expect(found?.userId).toBe(userId);
+});
+
+describe('updateProfile', () => {
+  test('stores only web links', async () => {
+    const t = createBackend();
+    const { userId, as } = await addMember(t, 'Ada');
+    await as.mutation(api.users.mutation.updateProfile, {
+      displayName: 'ada',
+      socialLinks: ['github.com/ada', 'javascript:alert(1)', 'https://ada.dev', ' '],
+    });
+    const profile = await t.query(api.users.query.getProfile, { userId });
+    expect(profile?.socialLinks).toEqual(['https://github.com/ada', 'https://ada.dev']);
+  });
+
+  test('deletes the avatar it replaces', async () => {
+    const t = createBackend();
+    const { userId, as } = await addMember(t, 'Ada');
+    const storageId = await t.run((ctx) => ctx.storage.store(new Blob(['old'])));
+    const { url } = await as.mutation(api.files.mutation.saveFileMetadata, {
+      storageId,
+      fileName: 'old.png',
+      contentType: 'image/png',
+    });
+    await as.mutation(api.users.mutation.updateProfile, { displayName: 'ada', avatarUrl: url });
+    await as.mutation(api.users.mutation.updateProfile, { displayName: 'ada' });
+
+    const files = await t.run((ctx) =>
+      ctx.db
+        .query('files')
+        .withIndex('by_user', (q) => q.eq('userId', userId))
+        .collect(),
+    );
+    expect(files).toEqual([]);
+    expect(await t.run((ctx) => ctx.storage.getUrl(storageId))).toBeNull();
+  });
+});
+
+describe('uploads', () => {
+  async function uploadBy(t: ReturnType<typeof createBackend>) {
+    const storageId = await t.run((ctx) => ctx.storage.store(new Blob(['x'])));
+    return { storageId, fileName: 'x.png', contentType: 'image/png' };
+  }
+
+  test('one account cannot claim or delete another account’s file', async () => {
+    const t = createBackend();
+    const ada = await addMember(t, 'Ada');
+    const eve = await addMember(t, 'Eve');
+    const file = await uploadBy(t);
+    await ada.as.mutation(api.files.mutation.saveFileMetadata, file);
+
+    await expect(eve.as.mutation(api.files.mutation.saveFileMetadata, file)).rejects.toThrow(
+      'Not authorized',
+    );
+    await expect(
+      eve.as.action(api.files.action.deleteFileByStorageId, { storageId: file.storageId }),
+    ).rejects.toThrow('Not authorized');
+    expect(await t.run((ctx) => ctx.storage.getUrl(file.storageId))).not.toBeNull();
+  });
+
+  test('a file without a record cannot be deleted by id alone', async () => {
+    const t = createBackend();
+    const { as } = await addMember(t, 'Eve');
+    const { storageId } = await uploadBy(t);
+    await expect(as.action(api.files.action.deleteFileByStorageId, { storageId })).rejects.toThrow(
+      'Not authorized',
+    );
+  });
+
+  test('the owner can delete their file', async () => {
+    const t = createBackend();
+    const { as } = await addMember(t, 'Ada');
+    const file = await uploadBy(t);
+    await as.mutation(api.files.mutation.saveFileMetadata, file);
+    await as.action(api.files.action.deleteFileByStorageId, { storageId: file.storageId });
+    expect(await t.run((ctx) => ctx.db.query('files').collect())).toEqual([]);
+  });
+});

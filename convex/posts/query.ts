@@ -3,7 +3,8 @@ import { query, QueryCtx } from '../_generated/server';
 import { CATEGORIES } from '../constants';
 import { paginationOptsValidator } from 'convex/server';
 import { getAuthUserId } from '@convex-dev/auth/server';
-import { Doc } from '../_generated/dataModel';
+import { Doc, Id } from '../_generated/dataModel';
+import { clampLimit } from '../validators';
 import { isPublicPost, takePublicPosts } from './visibility';
 
 const postStatusValidator = v.union(
@@ -41,7 +42,7 @@ const postObjectValidator = v.object({
   publishedAt: v.optional(v.number()),
 });
 
-async function canSeePost(ctx: QueryCtx, post: Doc<'posts'>): Promise<boolean> {
+export async function canSeePost(ctx: QueryCtx, post: Doc<'posts'>): Promise<boolean> {
   if (isPublicPost(post)) {
     return true;
   }
@@ -57,6 +58,11 @@ async function canSeePost(ctx: QueryCtx, post: Doc<'posts'>): Promise<boolean> {
     .withIndex('by_userId', (q) => q.eq('userId', userId))
     .unique();
   return admin !== null;
+}
+
+export async function canSeePostId(ctx: QueryCtx, postId: Id<'posts'>): Promise<boolean> {
+  const post = await ctx.db.get(postId);
+  return post !== null && (await canSeePost(ctx, post));
 }
 
 function publicOnly<T extends Doc<'posts'>>(posts: T[]): T[] {
@@ -86,13 +92,13 @@ export const getAllPostsForSitemap = query({
 export const getRecentPostsForRss = query({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    const limit = args.limit ?? 30;
+    const limit = clampLimit(args.limit, 30, 100);
     // Publication order — see getPostsByCategory.
     const posts = await ctx.db
       .query('posts')
       .withIndex('by_published_at')
       .order('desc')
-      .take(Math.max(limit * 3, limit));
+      .take(limit * 3);
 
     const results = [];
     for (const post of publicOnly(posts).slice(0, limit)) {
@@ -101,8 +107,8 @@ export const getRecentPostsForRss = query({
         const profile = await ctx.db
           .query('userProfiles')
           .withIndex('by_user', (q) => q.eq('userId', post.authorId!))
-          .unique();
-        authorName = profile?.displayName || profile?.name || undefined;
+          .first();
+        authorName = profile?.displayName || undefined;
       }
 
       results.push({
@@ -134,7 +140,7 @@ export const hasLiked = query({
     }
 
     const post = await ctx.db.get(args.postId);
-    if (!post || !post.likedBy) {
+    if (!post?.likedBy) {
       return false;
     }
 
@@ -317,7 +323,7 @@ export const getPostsByAuthor = query({
       .query('posts')
       .withIndex('by_author', (q) => q.eq('authorId', args.authorId))
       .order('desc')
-      .take(args.limit || 10);
+      .take(clampLimit(args.limit, 10, 100));
 
     const userId = await getAuthUserId(ctx);
     if (userId === args.authorId) {

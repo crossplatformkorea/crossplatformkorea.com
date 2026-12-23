@@ -52,12 +52,12 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   // Auto-request notification permission when user is authenticated
   useEffect(() => {
-    void requestPermissionOnLoad();
-  }, [requestPermissionOnLoad]);
+    if (isAuthenticated) void requestPermissionOnLoad();
+  }, [isAuthenticated, requestPermissionOnLoad]);
 
   // 이 기기의 UI 언어. i18next 이벤트를 구독해, 실제로 언어가 바뀔 때만
   // 아래 effect가 다시 돌게 한다.
-  const [deviceLocale, setDeviceLocale] = useState<string>(() => getLocale());
+  const [deviceLocale, setDeviceLocale] = useState(getLocale);
 
   useEffect(() => {
     const handleLanguageChanged = () => setDeviceLocale(getLocale());

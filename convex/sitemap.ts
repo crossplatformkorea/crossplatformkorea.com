@@ -21,15 +21,12 @@ export const registerSitemapRoutes = (http: HttpRouter) => {
       let sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n';
       sitemap += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
       
-      // Add static pages
+      // Public pages only: robots.txt keeps crawlers out of the personal ones.
       const staticPages = [
         { url: '/', changefreq: 'daily', priority: '1.0' },
         { url: '/posts', changefreq: 'hourly', priority: '0.9' },
         { url: '/showcase', changefreq: 'daily', priority: '0.8' },
-        { url: '/profile', changefreq: 'weekly', priority: '0.5' },
-        { url: '/notifications', changefreq: 'weekly', priority: '0.5' },
-        { url: '/feature-requests', changefreq: 'weekly', priority: '0.6' },
-        { url: '/chatgpt', changefreq: 'monthly', priority: '0.4' },
+        { url: '/feature-request', changefreq: 'weekly', priority: '0.6' },
       ];
       
       for (const page of staticPages) {
@@ -46,7 +43,7 @@ export const registerSitemapRoutes = (http: HttpRouter) => {
         for (const post of posts) {
           const pathSegment = post.slug || post._id;
           sitemap += `  <url>\n`;
-          sitemap += `    <loc>${hostname}/post/${pathSegment}</loc>\n`;
+          sitemap += `    <loc>${hostname}/post/${encodeURIComponent(pathSegment)}</loc>\n`;
           sitemap += `    <lastmod>${new Date(post.updatedAt || post._creationTime).toISOString()}</lastmod>\n`;
           sitemap += `    <changefreq>weekly</changefreq>\n`;
           sitemap += `    <priority>0.7</priority>\n`;
@@ -59,7 +56,7 @@ export const registerSitemapRoutes = (http: HttpRouter) => {
         for (const user of users) {
           if (user.displayName) {
             sitemap += `  <url>\n`;
-            sitemap += `    <loc>${hostname}/@${encodeURIComponent(user.displayName)}</loc>\n`;
+            sitemap += `    <loc>${hostname}/@${encodeURIComponent(user.displayName.toLowerCase())}</loc>\n`;
             sitemap += `    <lastmod>${new Date(user._creationTime).toISOString()}</lastmod>\n`;
             sitemap += `    <changefreq>monthly</changefreq>\n`;
             sitemap += `    <priority>0.6</priority>\n`;
@@ -87,15 +84,16 @@ export const registerSitemapRoutes = (http: HttpRouter) => {
   http.route({
     path: "/sitemap.xml",
     method: "GET",
-    handler: httpAction(async () => {
-      const hostname = 'https://crossplatformkorea.com';
+    handler: httpAction(async (_ctx, request) => {
+      // The dynamic sitemap is served by this deployment, not by the static site.
+      const { origin } = new URL(request.url);
       
       let sitemapIndex = '<?xml version="1.0" encoding="UTF-8"?>\n';
       sitemapIndex += '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
       
       // Reference to dynamic sitemap
       sitemapIndex += '  <sitemap>\n';
-      sitemapIndex += `    <loc>${hostname}/sitemap-dynamic.xml</loc>\n`;
+      sitemapIndex += `    <loc>${origin}/sitemap-dynamic.xml</loc>\n`;
       sitemapIndex += `    <lastmod>${new Date().toISOString()}</lastmod>\n`;
       sitemapIndex += '  </sitemap>\n';
       

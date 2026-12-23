@@ -54,7 +54,7 @@ export const getFileByStorageId = internalQuery({
     const file = await ctx.db
       .query('files')
       .withIndex('by_storage_id', (q) => q.eq('storageId', args.storageId))
-      .unique();
+      .first();
 
     if (!file) return null;
 

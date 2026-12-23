@@ -1,15 +1,14 @@
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { Suspense, lazy } from 'react';
 import { AppLayout } from './layout';
 import { Toaster } from 'sonner';
 import { cn } from '@/lib/utils';
-import { useMetaTags } from '../../hooks/useMetaTags';
-import DevPanel from '../DevPanel';
 import AppLoading from '../AppLoading';
 import { ErrorBoundary } from '../uis/ErrorBoundary';
 import SummaryPage from './community/Summary';
 import { loadRouteModule } from '@/lib/routeImport';
 import { useIsDarkTheme } from '@/hooks/useTheme';
+import { useTranslation } from 'react-i18next';
 
 const lazyPage: typeof lazy = (load) => lazy(() => loadRouteModule(load));
 
@@ -26,16 +25,18 @@ const NotificationsPage = lazyPage(() => import('./notifications'));
 const ChatGptPage = lazyPage(() => import('./chatgpt'));
 const NotFoundPage = lazyPage(() => import('./NotFound'));
 
+// Vite drops this import from production builds.
+const DevPanel = import.meta.env.DEV ? lazy(() => import('../DevPanel')) : null;
+
 // This component only handles routing
 export default function AppRoutes() {
   const location = useLocation();
+  // Many pages read the static `t`. Subscribing here re-renders them on a switch.
+  useTranslation();
   const isSignInPage = location.pathname === '/sign-in';
   const isChatGptPage = location.pathname === '/chatgpt';
   // Follow the in-app theme choice, not only the OS preference.
   const isDark = useIsDarkTheme();
-
-  // Apply default meta tags for home page
-  useMetaTags();
 
   return (
     <AppLayout>
@@ -67,7 +68,8 @@ export default function AppRoutes() {
             // Apply the container styles to all other pages
             <div
               className={cn(
-                'site-canvas bg-background w-full overflow-y-auto', // Changed overflow-y-scroll to overflow-y-auto for better mobile experience
+                // flex-1 keeps the surface full height on short pages.
+                'site-canvas bg-background min-h-0 w-full flex-1 overflow-y-auto',
                 'px-5 py-4 sm:px-8 lg:px-12 sm:pt-6 sm:pb-16 md:pt-8 md:pb-20',
               )}
             >
@@ -75,6 +77,11 @@ export default function AppRoutes() {
                 <Routes>
                   <Route path="/profile" element={<ProfilePage />} />
                   <Route path="/showcase" element={<ShowcasePage />} />
+                  {/* Notifications sent before entries lost their own page. */}
+                  <Route
+                    path="/showcase/:showcaseId"
+                    element={<Navigate to="/showcase?collection=community" replace />}
+                  />
                   <Route path="/notifications" element={<NotificationsPage />} />
                   <Route path="/feature-request" element={<FeatureRequestsPage />} />
                   <Route
@@ -95,7 +102,11 @@ export default function AppRoutes() {
         </Suspense>
       </ErrorBoundary>
       <Toaster theme={isDark ? 'dark' : 'light'} position="bottom-right" richColors closeButton />
-      <DevPanel />
+      {DevPanel && (
+        <Suspense fallback={null}>
+          <DevPanel />
+        </Suspense>
+      )}
     </AppLayout>
   );
 }

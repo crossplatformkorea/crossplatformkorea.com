@@ -7,6 +7,7 @@ import i18n from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { ConvexAuthProvider } from '@convex-dev/auth/react';
 import { ConvexReactClient } from 'convex/react';
+import { registerServiceWorker } from './lib/serviceWorker';
 
 // Provide a fallback URL for CI environment
 const convexUrl =
@@ -17,6 +18,18 @@ const convexUrl =
 
 const convex = new ConvexReactClient(convexUrl);
 
+// A tab left open across a deploy asks for page chunks that no longer exist.
+// Reload once to pick up the new build; a second failure in the same minute is a
+// real outage, so let the error boundary show it.
+window.addEventListener('vite:preloadError', (event) => {
+  const key = 'cpk:chunk-reload';
+  const last = Number(sessionStorage.getItem(key) || 0);
+  if (!navigator.onLine || Date.now() - last < 60_000) return;
+  sessionStorage.setItem(key, String(Date.now()));
+  event.preventDefault();
+  window.location.reload();
+});
+
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <ConvexAuthProvider client={convex}>
@@ -26,3 +39,5 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
     </ConvexAuthProvider>
   </React.StrictMode>,
 );
+
+registerServiceWorker();

@@ -2,6 +2,7 @@ import { httpAction } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { PersistentTextStreaming, StreamId } from "@convex-dev/persistent-text-streaming";
 import { components } from "../_generated/api";
+import { readChatDeltas } from '../utils';
 
 const persistentTextStreaming = new PersistentTextStreaming(
   components.persistentTextStreaming
@@ -22,9 +23,13 @@ export const chatStream = httpAction(async (ctx, request) => {
     });
   }
 
-  const body = await request.json() as {
-    streamId: string;
-  };
+  const body = (await request.json().catch(() => null)) as { streamId?: unknown } | null;
+  if (typeof body?.streamId !== 'string') {
+    return new Response('Missing streamId', {
+      status: 400,
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    });
+  }
 
   const generateChat = async (ctx: any, request: any, streamId: string, chunkAppender: (chunk: string) => Promise<void>) => {
     let streamCompleted = false;
@@ -130,20 +135,14 @@ export const chatStream = httpAction(async (ctx, request) => {
         return;
       }
 
-      // Build OpenAI messages format
+      // Build OpenAI messages format. The history already ends with the message
+      // being answered, so appending it again would send it twice.
       const openaiMessages = allMessages
         .filter((msg: any) => !msg.isStreaming)
         .map((msg: any) => ({
           role: msg.role,
           content: msg.content
         }));
-
-      openaiMessages.push({
-        role: 'user',
-        content: latestUserMessage.content
-      });
-
-      console.log('Calling OpenAI with', openaiMessages.length, 'messages');
 
       // Call OpenAI API directly
       try {
@@ -175,38 +174,21 @@ export const chatStream = httpAction(async (ctx, request) => {
         const decoder = new TextDecoder();
         let fullContent = '';
         let hasContent = false;
+        let pending = '';
         let streamFinished = false;
 
-        console.log('Starting to read OpenAI stream...');
-
-        while (true) {
+        while (!streamFinished) {
           const { done, value } = await reader.read();
-          if (done || streamFinished) break;
+          if (done) break;
 
-          const chunk = decoder.decode(value, { stream: true });
-          const lines = chunk.split('\n');
+          const parsed = readChatDeltas(pending + decoder.decode(value, { stream: true }));
+          pending = parsed.rest;
+          streamFinished = parsed.finished;
 
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              const data = line.slice(6);
-              if (data === '[DONE]') {
-                console.log('Stream finished with [DONE]');
-                streamFinished = true;
-                break;
-              }
-
-              try {
-                const parsed = JSON.parse(data);
-                const content = parsed.choices?.[0]?.delta?.content || '';
-                if (content) {
-                  fullContent += content;
-                  hasContent = true;
-                  await safeChunkAppender(content);
-                }
-              } catch {
-                continue;
-              }
-            }
+          for (const content of parsed.deltas) {
+            fullContent += content;
+            hasContent = true;
+            await safeChunkAppender(content);
           }
         }
 

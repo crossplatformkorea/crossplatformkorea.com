@@ -42,7 +42,7 @@ function ProductionUI({ className, state, handlers }: UIProps) {
           </div>
           <div>
             <h3 className="font-bold text-foreground">{t('notifications.pushNotifications.title')}</h3>
-            <p className="text-sm text-muted-foreground">Browser not supported</p>
+            <p className="text-sm text-muted-foreground">{t('notifications.browserUnsupported')}</p>
           </div>
         </div>
         <div className="bg-muted/30 rounded-lg p-4 border border-border/30">
@@ -206,7 +206,7 @@ function DevelopmentUI({ className, state, handlers }: UIProps) {
           </div>
           <div>
             <h3 className="font-bold text-foreground">{t('notifications.pushNotifications.title')}</h3>
-            <p className="text-sm text-muted-foreground">Browser not supported</p>
+            <p className="text-sm text-muted-foreground">{t('notifications.browserUnsupported')}</p>
           </div>
         </div>
         <div className="bg-muted/30 rounded-lg p-4 border border-border/30">

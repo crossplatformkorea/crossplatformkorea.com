@@ -287,7 +287,7 @@ export default function FeatureRequestsPage() {
                       {(request.commentCount ?? 0) > 0 && (
                         <span className="inline-flex items-center gap-1.5">
                           <MessageSquare size={13} aria-hidden="true" />
-                          {request.commentCount} {t('featureRequest.comments')}
+                          {t('featureRequest.commentCount', { count: request.commentCount ?? 0 })}
                         </span>
                       )}
                     </div>

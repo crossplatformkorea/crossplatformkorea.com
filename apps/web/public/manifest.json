@@ -5,7 +5,6 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait-primary",
   "background_color": "#000000",
   "theme_color": "#000000",
   "lang": "ko",
@@ -41,9 +40,9 @@
     {
       "src": "/og-preview.jpg",
       "sizes": "1200x630",
-      "type": "image/jpeg",
+      "type": "image/png",
       "form_factor": "wide",
-      "label": "CrossPlatformKorea 홈페이지"
+      "label": "Cross-Platform Korea"
     }
   ]
 }
