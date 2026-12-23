@@ -52,7 +52,7 @@ Cross-Platform Korea는 그 경험을 한곳에 모아 생태계를 가로질러
 
 ## 빠르게 시작하기
 
-Node.js 20.20.2와 Bun 1.2.21이 필요합니다.
+Node.js 22.24.0와 Bun 1.2.21이 필요합니다.
 
 ```sh
 bun install     # 의존성 설치

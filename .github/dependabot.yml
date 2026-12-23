@@ -30,10 +30,6 @@ updates:
         exclude-patterns: ['convex', '@convex-dev/*', '@auth/*', '@docusaurus/*', '@mdx-js/*']
         update-types: [minor, patch]
     ignore:
-      # 1.49 and later need Node 22, and CI runs Node 20. Remove this together
-      # with the Node upgrade.
-      - dependency-name: convex
-        versions: ['>=1.49.0']
       # Held by `overrides` in package.json for the whole workspace.
       - dependency-name: '@types/react'
 

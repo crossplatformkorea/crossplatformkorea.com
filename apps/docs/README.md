@@ -5,7 +5,7 @@ The source for [doc.crossplatformkorea.com](https://doc.crossplatformkorea.com).
 From the repository root:
 
 ```sh
-# Requires Node.js 20.20.2 and Bun 1.2.21.
+# Requires Node.js 22.24.0 and Bun 1.2.21.
 bun install
 bun run dev:docs
 ```
