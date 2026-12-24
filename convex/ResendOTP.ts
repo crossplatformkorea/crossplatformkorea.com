@@ -1,14 +1,6 @@
-import { Email } from '@convex-dev/auth/providers/Email';
 import { Resend as ResendAPI } from 'resend';
-import { randomDigits } from './utils/otp';
 
 type Locale = 'en' | 'ko' | 'ja';
-
-interface SendVerificationRequestArgs {
-  identifier: string;
-  provider: { apiKey?: string };
-  token: string;
-}
 
 interface EmailTemplate {
   lang: Locale;
@@ -25,7 +17,6 @@ interface EmailTemplate {
   fromName: string;
 }
 
-const AUTH_RESEND_KEY = process.env.AUTH_RESEND_KEY;
 const SITE_URL = 'https://crossplatformkorea.com';
 
 const emailTemplates: Record<Locale, EmailTemplate> = {
@@ -164,13 +155,11 @@ function buildEmailText(template: EmailTemplate, token: string) {
   return `${template.heading}\n\n${template.intro}\n\n${template.codeLabel}: ${token}\n${template.expires}\n${template.latestOnly}\n\n${template.security}\n\n${template.footer}\n${SITE_URL}`;
 }
 
-async function sendOtpEmail(
-  locale: Locale,
-  { identifier: email, provider, token }: SendVerificationRequestArgs,
-) {
+export async function sendCodeEmail(locale: Locale, email: string, token: string) {
   const template = emailTemplates[locale];
-  if (!provider.apiKey) throw new Error('Missing Resend API key');
-  const resend = new ResendAPI(provider.apiKey);
+  const apiKey = process.env.AUTH_RESEND_KEY;
+  if (!apiKey) throw new Error('Missing Resend API key');
+  const resend = new ResendAPI(apiKey);
   const { error } = await resend.emails.send({
     from: `${template.fromName} <${resolveFromEmail()}>`,
     to: [email],
@@ -184,21 +173,3 @@ async function sendOtpEmail(
     throw new Error('Failed to send verification email');
   }
 }
-
-function createOtpProvider(locale: Locale) {
-  return Email({
-    id: `resend-otp-${locale}`,
-    apiKey: AUTH_RESEND_KEY,
-    maxAge: 60 * 15,
-    async generateVerificationToken() {
-      return randomDigits(8);
-    },
-    async sendVerificationRequest(args: SendVerificationRequestArgs) {
-      await sendOtpEmail(locale, args);
-    },
-  });
-}
-
-export const ResendOtpEn = createOtpProvider('en');
-export const ResendOtpKo = createOtpProvider('ko');
-export const ResendOtpJa = createOtpProvider('ja');

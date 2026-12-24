@@ -1,4 +1,4 @@
-import { getAuthUserId } from '@convex-dev/auth/server';
+import { getActionUserId } from '../utils/actionUserId';
 import { httpAction } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { PersistentTextStreaming, StreamId } from '@convex-dev/persistent-text-streaming';
@@ -36,7 +36,7 @@ export const chatStream = httpAction(async (ctx, request) => {
   // Answering spends the conversation owner's OpenAI key, so knowing a stream id
   // is not enough to start one.
   // Convex throws, rather than finding nobody, when a token is expired or malformed.
-  const userId = await getAuthUserId(ctx).catch(() => null);
+  const userId = await getActionUserId(ctx).catch(() => null);
   if (!userId) return refuse(401, 'Unauthorized');
 
   const { streamId } = body;

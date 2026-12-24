@@ -1,4 +1,4 @@
-import { getAuthUserId } from '@convex-dev/auth/server';
+import { getActionUserId } from '../utils/actionUserId';
 import { action } from '../_generated/server';
 import { v } from 'convex/values';
 import { internal } from '../_generated/api';
@@ -10,7 +10,7 @@ export const deleteFile = action({
   },
   returns: v.object({ success: v.boolean() }),
   handler: async (ctx, args): Promise<{ success: boolean }> => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await getActionUserId(ctx);
     if (!userId) {
       throw new Error('Authentication required');
     }
@@ -43,7 +43,7 @@ export const deleteFileByStorageId = action({
   },
   returns: v.object({ success: v.boolean() }),
   handler: async (ctx, args): Promise<{ success: boolean }> => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await getActionUserId(ctx);
     if (!userId) {
       throw new Error('Authentication required');
     }

@@ -7,6 +7,7 @@ import i18n from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { ConvexAuthProvider } from '@convex-dev/auth/react';
 import { ConvexReactClient } from 'convex/react';
+import { api } from '@convex/_generated/api';
 import { registerServiceWorker } from './lib/serviceWorker';
 
 // Provide a fallback URL for CI environment
@@ -32,7 +33,14 @@ window.addEventListener('vite:preloadError', (event) => {
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
-    <ConvexAuthProvider client={convex}>
+    <ConvexAuthProvider
+      client={convex}
+      api={{
+        refreshSession: api.auth.refreshSession,
+        signOut: api.auth.signOut,
+        isAuthenticated: api.auth.isAuthenticated,
+      }}
+    >
       <I18nextProvider i18n={i18n}>
         <App />
       </I18nextProvider>

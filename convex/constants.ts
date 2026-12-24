@@ -62,6 +62,8 @@ export enum ErrorCode {
   DISPLAY_NAME_TAKEN = "errors.profile.displayNameTaken",
   PROFILE_NOT_FOUND = "errors.profile.notFound",
   AUTH_REQUIRED = "errors.auth.required",
+  EMAIL_INVALID = "errors.auth.emailInvalid",
+  TOO_MANY_ATTEMPTS = "errors.auth.tooManyAttempts",
   GENERAL_ERROR = "errors.general",
   INPUT_TOO_LONG = "errors.inputTooLong",
 

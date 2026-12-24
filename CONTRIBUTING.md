@@ -20,11 +20,20 @@ Install Node.js 22.24.0 and Bun 1.2.21, then install dependencies:
 bun install
 ```
 
-For first-time web/backend setup, connect a Convex development deployment and
-initialize Convex Auth:
+For first-time web/backend setup, connect a Convex development deployment:
 
 ```sh
 bun run setup
+```
+
+The first run stops because the deployment has no GitHub OAuth app yet. Set one
+whose callback is `<CONVEX_SITE_URL>/api/auth/callback/github/callback`, or any
+text to work without GitHub sign-in, and run it again:
+
+```sh
+bunx convex env set AUTH_GITHUB_ID <client id>
+bunx convex env set AUTH_GITHUB_SECRET <client secret>
+bunx convex env set SITE_URL http://localhost:5173
 ```
 
 Convex writes generated client/deployment values such as `VITE_CONVEX_URL` to

@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from 'bun:test';
 import { api, internal } from '../../convex/_generated/api';
-import { addMember, createBackend, postFields, type Backend } from './setup';
+import { sessionLifetime } from '../../convex/members';
+import { addMember, createBackend, postFields, signIn, type Backend } from './setup';
 
 type Sent = { endpoint: string; payload: { title: string; tag: string; data: { url: string } } };
 const sent: Sent[] = [];
@@ -26,6 +27,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   console.error = realError;
+  setSystemTime();
 });
 
 /** Let the scheduled deliveries start and finish. */
@@ -85,7 +87,7 @@ describe('a new notification', () => {
     expect(await t.run((ctx) => ctx.db.system.query('_scheduled_functions').collect())).toEqual([]);
   });
 
-  test('stops when the session ends, however it ends, and resumes with the next', async () => {
+  test('stops when the session ends and resumes with the next', async () => {
     const { t, ada, eve, postId, subscribe } = await setUp();
     await subscribe(ada.as, laptop);
     const comment = async () => {
@@ -95,25 +97,30 @@ describe('a new notification', () => {
     };
     expect(await comment()).toBe(1);
 
-    await t.run((ctx) => ctx.db.patch(ada.sessionId, { expirationTime: Date.now() - 1 }));
-    expect(await comment()).toBe(0);
-    await t.run((ctx) => ctx.db.delete(ada.sessionId));
+    await t.mutation(api.auth.signOut, { refreshToken: ada.tokens.refreshToken });
     expect(await comment()).toBe(0);
 
     // Someone else signing in on that browser does not bring it back.
     await eve.as.mutation(api.notifications.mutation.resumePush, { endpoint: laptop });
     expect(await comment()).toBe(0);
 
-    const next = await t.run((ctx) =>
-      ctx.db.insert('authSessions', { userId: ada.userId, expirationTime: Date.now() + 60_000 }),
-    );
-    const again = t.withIdentity({ subject: `${ada.userId}|${next}` });
+    const { as: again } = await signIn(t, ada.userId);
     await again.mutation(api.notifications.mutation.resumePush, { endpoint: laptop });
     expect(await comment()).toBe(1);
 
     await again.mutation(api.notifications.mutation.unsubscribeFromPush, { endpoint: laptop });
     await again.mutation(api.notifications.mutation.resumePush, { endpoint: laptop });
     expect(await comment()).toBe(0);
+  });
+
+  test('skips a session that has expired, though it is still stored', async () => {
+    const { t, ada, eve, postId, subscribe } = await setUp();
+    await subscribe(ada.as, laptop);
+    setSystemTime(Date.now() + sessionLifetime.sessionMaxLifetimeSeconds * 1000 + 1);
+    await eve.as.mutation(api.comments.mutation.addComment, { postId, content: 'hi' });
+    await deliver(t);
+    expect(sent).toEqual([]);
+    expect(await ada.as.query(api.users.query.currentUser, {})).not.toBeNull();
   });
 
   test('skips browsers subscribed before sessions were recorded', async () => {

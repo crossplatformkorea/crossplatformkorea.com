@@ -78,6 +78,8 @@
     },
     "auth": {
       "required": "Authentication required",
+      "emailInvalid": "Please enter a valid email address.",
+      "tooManyAttempts": "Too many attempts. Please try again in a little while.",
       "loginRequired": "Please sign in to continue"
     },
     "username": {

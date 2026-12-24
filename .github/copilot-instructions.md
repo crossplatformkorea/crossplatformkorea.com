@@ -897,19 +897,15 @@ export const writeAgentResponse = internalMutation({
 - Use the locale in Convex function calls when language-specific operations are needed:
 
   ```tsx
-  import { useConvexAuth } from 'convex/react';
-  import { useAuthActions } from '@convex-dev/auth/react';
+  import { useAction } from 'convex/react';
+  import { api } from '@convex/_generated/api';
   import { getLocale } from '../lib/i18n';
 
   function SignIn() {
-    const { signIn } = useAuthActions();
+    const sendEmailCode = useAction(api.emailCodes.sendEmailCode);
 
-    // Use the appropriate provider ID based on current locale
-    const locale = getLocale();
-    const providerId = `resend-otp-${locale}`;
-
-    const handleSignIn = async (email) => {
-      await signIn(providerId, { email });
+    const handleSendCode = async (email) => {
+      await sendEmailCode({ email, locale: getLocale() });
     };
 
     // Component JSX
@@ -954,25 +950,20 @@ export const writeAgentResponse = internalMutation({
 // src/components/pages/SignIn.tsx
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useConvexAuth } from 'convex/react';
-import { useAuthActions } from '@convex-dev/auth/react';
+import { useAction } from 'convex/react';
+import { api } from '@convex/_generated/api';
 import { t, getLocale } from '../../lib/i18n';
 import { cn } from '../../lib/utils';
 
 export default function SignIn() {
-  const { isAuthenticated } = useConvexAuth();
-  const { signIn } = useAuthActions();
+  const sendEmailCode = useAction(api.emailCodes.sendEmailCode);
   const [email, setEmail] = useState('');
   const [isCodeSent, setIsCodeSent] = useState(false);
-
-  // Use locale-specific provider
-  const locale = getLocale();
-  const providerId = `resend-otp-${locale}`;
 
   const handleSendCode = async (e) => {
     e.preventDefault();
     try {
-      await signIn(providerId, { email });
+      await sendEmailCode({ email, locale: getLocale() });
       setIsCodeSent(true);
     } catch (error) {
       console.error(error);

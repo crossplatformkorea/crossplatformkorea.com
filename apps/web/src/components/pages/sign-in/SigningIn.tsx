@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthActions } from '@convex-dev/auth/react';
-import { useConvexAuth, useMutation } from 'convex/react';
+import { useOauth, useSignInWithGithub } from '@convex-dev/auth/methods/github/react';
+import { useAction, useConvexAuth, useMutation } from 'convex/react';
 import { SiGithub } from '@icons-pack/react-simple-icons';
 import { ArrowLeft, ArrowRight, Mail, ShieldCheck } from 'lucide-react';
 import { api } from '@convex/_generated/api';
 import { t, getLocale } from '../../../lib/i18n';
 import { cn, devConsole } from '../../../lib/utils';
 import { userFacingErrorMessage } from '../../../lib/errors';
+import { createSignInHref } from '../../../lib/authRedirect';
 import { Button } from '../../uis/Button';
 
 // Upper bound on waiting for the Convex client to pick up the new identity.
@@ -33,12 +35,15 @@ export default function SigningIn({ returnTo }: SigningInProps) {
   const [isGitHubLoading, setIsGitHubLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { signIn } = useAuthActions();
+  const { setSession } = useAuthActions();
+  const { signIn: signInWithGithub } = useSignInWithGithub(api.auth);
+  const { flowError } = useOauth();
+  const sendEmailCode = useAction(api.emailCodes.sendEmailCode);
+  const signInWithEmailCode = useMutation(api.emailCodes.signInWithEmailCode);
   const { isAuthenticated } = useConvexAuth();
   const navigate = useNavigate();
   const createOrUpdateUser = useMutation(api.users.mutation.createOrUpdateUser);
   const lastCodeSentRef = useRef<{ email: string; at: number } | null>(null);
-  const providerId = `resend-otp-${getLocale()}`;
 
   const handleSendCode = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -55,7 +60,7 @@ export default function SigningIn({ returnTo }: SigningInProps) {
     }
 
     try {
-      await signIn(providerId, { email });
+      await sendEmailCode({ email, locale: getLocale() });
       lastCodeSentRef.current = { email, at: Date.now() };
       setIsCodeSent(true);
     } catch (sendError) {
@@ -70,11 +75,14 @@ export default function SigningIn({ returnTo }: SigningInProps) {
     setIsGitHubLoading(true);
     setError(null);
 
-    try {
-      await signIn('github', { redirectTo: returnTo });
-    } catch (signInError) {
-      devConsole.error('Error signing in with GitHub:', signInError);
-      setError(userFacingErrorMessage(signInError, t('signIn.errors.githubFailed')));
+    // GitHub sends the member back to this page, which finishes the sign-in and
+    // goes on to `returnTo`, or shows what went wrong.
+    const redirectTo = new URL(createSignInHref(returnTo), window.location.origin).href;
+    const result = await signInWithGithub({ redirectTo });
+    if (result.status === 'error') {
+      const { cause } = result.userError;
+      devConsole.error('Error signing in with GitHub:', cause);
+      setError(userFacingErrorMessage(cause, t('signIn.errors.githubFailed')));
       setIsGitHubLoading(false);
     }
   };
@@ -85,14 +93,26 @@ export default function SigningIn({ returnTo }: SigningInProps) {
     setError(null);
 
     try {
-      await signIn(providerId, { email, code });
-      // `signIn` resolves once the tokens are stored, but the Convex client has
+      const result = await signInWithEmailCode({ email, code });
+      if (result.status === 'error') {
+        setError(
+          t(
+            result.error === 'TOO_MANY_ATTEMPTS'
+              ? 'errors.auth.tooManyAttempts'
+              : 'signIn.errors.invalidCode',
+          ),
+        );
+        setIsLoading(false);
+        return;
+      }
+      await setSession(result.tokens);
+      // `setSession` resolves once the tokens are stored, but the Convex client has
       // not re-authenticated its socket yet. Calling the profile mutation here
       // sends it unauthenticated, so defer it until `isAuthenticated` flips.
       setPendingProfileEmail(email);
     } catch (verifyError) {
       devConsole.error('Error verifying code:', verifyError);
-      setError(userFacingErrorMessage(verifyError, t('signIn.errors.invalidCode')));
+      setError(userFacingErrorMessage(verifyError, t('errors.general')));
       setIsLoading(false);
     }
   };
@@ -145,12 +165,15 @@ export default function SigningIn({ returnTo }: SigningInProps) {
     return cleanup;
   }, [pendingProfileEmail, isAuthenticated, createOrUpdateUser, navigate, returnTo]);
 
-  const errorMessage = error ? (
+  // Leaving GitHub's page without signing in is not a failure worth a message.
+  const githubError = flowError && flowError.error !== 'ACCESS_DENIED' && !isGitHubLoading;
+  const shownError = error ?? (githubError ? t('signIn.errors.githubFailed') : null);
+  const errorMessage = shownError ? (
     <div
       role="alert"
       className="rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm text-destructive"
     >
-      {error}
+      {shownError}
     </div>
   ) : null;
 

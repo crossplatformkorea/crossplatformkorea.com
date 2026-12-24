@@ -78,6 +78,8 @@
     },
     "auth": {
       "required": "인증이 필요합니다",
+      "emailInvalid": "올바른 이메일 주소를 입력해 주세요.",
+      "tooManyAttempts": "시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.",
       "loginRequired": "로그인이 필요합니다"
     },
     "username": {
