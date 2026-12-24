@@ -69,7 +69,15 @@ export const fromGithub = internalMutation({
   returns: v.id('users'),
   handler: async (ctx, { method: { profile } }) => {
     const known = await account(ctx, 'github', profile.id);
-    if (known) return known.userId;
+    if (known) {
+      // Version 1 may have stored another of their addresses, which
+      // `updateFromGithub` is about to replace. Codes sent there must still find them.
+      const email = (await ctx.db.get(known.userId))?.email;
+      if (email && (await findByEmail(ctx, email)) === known.userId) {
+        await rememberEmail(ctx, normalizeEmail(email), known.userId);
+      }
+      return known.userId;
+    }
     if (profile.email && profile.emailVerified) {
       return await memberForEmail(ctx, normalizeEmail(profile.email));
     }

@@ -165,6 +165,17 @@ describe('a GitHub sign-in', () => {
     return await t.run((ctx) => ctx.db.get(userId));
   };
 
+  test('the address version 1 stored for a GitHub member keeps finding them', async () => {
+    const t = createBackend();
+    const { userId } = await addMember(t, 'Ada');
+    await v1Account(t, userId, 'github', '7');
+    expect(await member(t, { id: '7', email: 'ada@primary.example.com' })).toBe(userId);
+    await signedIn(t, userId, { id: '7', email: 'ada@primary.example.com' });
+    for (const email of ['ada@example.com', 'ada@primary.example.com']) {
+      expect(await whoIs(t, email, await send(t, email))).toBe(userId);
+    }
+  });
+
   test('refreshes the name, picture and verified email', async () => {
     const t = createBackend();
     const { userId } = await addMember(t, 'Ada');
