@@ -21,12 +21,14 @@ import type * as comments_mutation from "../comments/mutation.js";
 import type * as comments_query from "../comments/query.js";
 import type * as constants from "../constants.js";
 import type * as crons from "../crons.js";
+import type * as emailCodes from "../emailCodes.js";
 import type * as featureRequests_mutation from "../featureRequests/mutation.js";
 import type * as featureRequests_query from "../featureRequests/query.js";
 import type * as files_action from "../files/action.js";
 import type * as files_mutation from "../files/mutation.js";
 import type * as files_query from "../files/query.js";
 import type * as http from "../http.js";
+import type * as members from "../members.js";
 import type * as notifications_action from "../notifications/action.js";
 import type * as notifications_localize from "../notifications/localize.js";
 import type * as notifications_mutation from "../notifications/mutation.js";
@@ -50,6 +52,7 @@ import type * as utils from "../utils.js";
 import type * as utils_boundedRead from "../utils/boundedRead.js";
 import type * as utils_mentions from "../utils/mentions.js";
 import type * as utils_notificationTarget from "../utils/notificationTarget.js";
+import type * as utils_otp from "../utils/otp.js";
 import type * as utils_postImages from "../utils/postImages.js";
 import type * as utils_slack from "../utils/slack.js";
 import type * as utils_slug from "../utils/slug.js";
@@ -75,12 +78,14 @@ declare const fullApi: ApiFromModules<{
   "comments/query": typeof comments_query;
   constants: typeof constants;
   crons: typeof crons;
+  emailCodes: typeof emailCodes;
   "featureRequests/mutation": typeof featureRequests_mutation;
   "featureRequests/query": typeof featureRequests_query;
   "files/action": typeof files_action;
   "files/mutation": typeof files_mutation;
   "files/query": typeof files_query;
   http: typeof http;
+  members: typeof members;
   "notifications/action": typeof notifications_action;
   "notifications/localize": typeof notifications_localize;
   "notifications/mutation": typeof notifications_mutation;
@@ -104,6 +109,7 @@ declare const fullApi: ApiFromModules<{
   "utils/boundedRead": typeof utils_boundedRead;
   "utils/mentions": typeof utils_mentions;
   "utils/notificationTarget": typeof utils_notificationTarget;
+  "utils/otp": typeof utils_otp;
   "utils/postImages": typeof utils_postImages;
   "utils/slack": typeof utils_slack;
   "utils/slug": typeof utils_slug;
@@ -138,4 +144,7 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   persistentTextStreaming: import("@convex-dev/persistent-text-streaming/_generated/component.js").ComponentApi<"persistentTextStreaming">;
+  rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+  auth: import("@convex-dev/auth/_generated/component.js").ComponentApi<"auth">;
+  authGithub: import("@convex-dev/auth/components/github/_generated/component.js").ComponentApi<"authGithub">;
 };

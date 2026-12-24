@@ -1,10 +1,34 @@
 import { defineSchema, defineTable } from 'convex/server';
-import { authTables } from '@convex-dev/auth/server';
 import { v } from 'convex/values';
 import { getNotificationTypeValidator } from './utils';
 
 export default defineSchema({
-  ...authTables,
+  // Sessions live in the Convex Auth component, GitHub accounts in its GitHub one.
+  users: defineTable({
+    name: v.optional(v.string()),
+    image: v.optional(v.string()),
+    email: v.optional(v.string()),
+    // Set once the member proved the address; only then may it find them.
+    emailVerificationTime: v.optional(v.number()),
+  }).index('email', ['email']),
+  // Whose an address is ('email', or 'resend-otp-<locale>' from Convex Auth 1) and,
+  // from version 1, whose a GitHub account is; see members.ts.
+  authAccounts: defineTable({
+    userId: v.id('users'),
+    provider: v.string(),
+    providerAccountId: v.string(),
+    secret: v.optional(v.string()),
+    emailVerified: v.optional(v.string()),
+    phoneVerified: v.optional(v.string()),
+  })
+    .index('userIdAndProvider', ['userId', 'provider'])
+    .index('providerAndAccountId', ['provider', 'providerAccountId']),
+  // Sign-in codes sent by email, one per address; see emailCodes.ts.
+  emailCodes: defineTable({
+    email: v.string(),
+    codeHash: v.string(),
+    expiresAt: v.number(),
+  }).index('by_email', ['email']),
   admins: defineTable({
     userId: v.id('users'),
   }).index('by_userId', ['userId']),
@@ -172,7 +196,7 @@ export default defineSchema({
     userAgent: v.optional(v.string()), // 브라우저 정보
     isActive: v.boolean(), // 활성 상태
     // The sign-in this browser subscribed under; see notifications/subscriptions.ts.
-    sessionId: v.optional(v.id('authSessions')),
+    sessionId: v.optional(v.string()),
     updatedAt: v.optional(v.string()), // 마지막 업데이트 시간
   })
     .index('by_userId', ['userId'])

@@ -1,6 +1,4 @@
-import { Glob } from 'bun';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import path from 'node:path';
 import { chatReplies } from '../../convex/chats/replies';
 import { api, components, internal } from '../../convex/_generated/api';
 import { decryptApiKey, encryptApiKey } from '../../convex/chats/apiKeyCrypto';
@@ -97,23 +95,6 @@ describe('stored OpenAI keys', () => {
 });
 
 describe('the chat stream endpoint', () => {
-  async function createChatBackend() {
-    const t = createBackend();
-    const root = path.resolve(
-      import.meta.dir,
-      '../../node_modules/@convex-dev/persistent-text-streaming/dist/component',
-    );
-    const { default: schema } = await import(path.join(root, 'schema.js'));
-    const modules = Object.fromEntries(
-      [...new Glob('**/*.js').scanSync(root)].map((file) => [
-        `/component/${file}`,
-        () => import(path.join(root, file)),
-      ]),
-    );
-    t.registerComponent('persistentTextStreaming', schema, modules);
-    return t;
-  }
-
   async function ask(owner: Awaited<ReturnType<typeof addMember>>['as']) {
     await owner.mutation(api.chats.mutation.storeApiKey, { apiKey: API_KEY });
     const conversationId = await owner.mutation(api.chats.mutation.createConversation, {
@@ -130,7 +111,7 @@ describe('the chat stream endpoint', () => {
     client.fetch('/chat-stream', { method: 'POST', body: JSON.stringify({ streamId }) });
 
   test('answers its owner with the decrypted key and nobody else', async () => {
-    const t = await createChatBackend();
+    const t = createBackend();
     const ada = await addMember(t, 'Ada');
     const eve = await addMember(t, 'Eve');
     const { conversationId, streamId } = await ask(ada.as);
@@ -160,7 +141,7 @@ describe('the chat stream endpoint', () => {
   });
 
   test('ends a message whose stream timed out', async () => {
-    const t = await createChatBackend();
+    const t = createBackend();
     const { userId, as } = await addMember(t, 'Ada');
     await t.run(async (ctx) => {
       const profile = await ctx.db
@@ -181,7 +162,7 @@ describe('the chat stream endpoint', () => {
   });
 
   test('asks for the key again when it cannot be read', async () => {
-    const t = await createChatBackend();
+    const t = createBackend();
     const { as } = await addMember(t, 'Ada');
     const { streamId } = await ask(as);
     process.env.CHAT_KEY_SECRET = btoa('fedcba9876543210fedcba9876543210');

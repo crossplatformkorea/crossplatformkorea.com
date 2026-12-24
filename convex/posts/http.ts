@@ -1,4 +1,4 @@
-import { getAuthUserId } from '@convex-dev/auth/server';
+import { getActionUserId } from '../utils/actionUserId';
 import { httpAction, ActionCtx } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { Id } from '../_generated/dataModel';
@@ -59,7 +59,7 @@ async function authorizeAdminRequest(ctx: ActionCtx, request: Request): Promise<
     return { ok: true, mode: 'worker' };
   }
 
-  const userId = await getAuthUserId(ctx);
+  const userId = await getActionUserId(ctx);
   if (userId) {
     const admin = await ctx.runQuery(internal.posts.admin.getAdminByUserId, { userId });
     if (admin) {

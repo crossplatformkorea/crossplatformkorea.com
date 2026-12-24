@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { api } from '../../convex/_generated/api';
-import { addMember, createBackend, postFields } from './setup';
+import { addMember, createBackend, postFields, signIn } from './setup';
 
 const PRIVATE_FIELDS = ['email', 'name', 'locale', 'githubId', 'displayNameLower'];
 
@@ -35,12 +35,11 @@ describe('createOrUpdateUser', () => {
   test('takes the email from the account, not from the caller', async () => {
     const t = createBackend();
     const userId = await t.run((ctx) => ctx.db.insert('users', { email: 'real@example.com' }));
-    await t
-      .withIdentity({ subject: `${userId}|session` })
-      .mutation(api.users.mutation.createOrUpdateUser, {
-        email: 'someone-else@example.com',
-        displayName: 'grace',
-      });
+    const { as } = await signIn(t, userId);
+    await as.mutation(api.users.mutation.createOrUpdateUser, {
+      email: 'someone-else@example.com',
+      displayName: 'grace',
+    });
     const saved = await t.run((ctx) => ctx.db.query('userProfiles').first());
     expect(saved?.email).toBe('real@example.com');
   });
@@ -67,7 +66,7 @@ describe('createOrUpdateUser', () => {
   test('does not take a reserved word from the sign-in name', async () => {
     const t = createBackend();
     const userId = await t.run((ctx) => ctx.db.insert('users', { email: 'a@example.com' }));
-    const as = t.withIdentity({ subject: `${userId}|session` });
+    const { as } = await signIn(t, userId);
     await as.mutation(api.users.mutation.createOrUpdateUser, { name: 'admin' });
     const me = await as.query(api.users.query.currentUser, {});
     expect(me?.profile?.displayName).toMatch(/^User-/);
@@ -105,9 +104,8 @@ test('ensureUserProfile gives a second person with the same name their own addre
   const t = createBackend();
   await addMember(t, 'Ada');
   const userId = await t.run((ctx) => ctx.db.insert('users', { name: 'Ada' }));
-  await t
-    .withIdentity({ subject: `${userId}|session` })
-    .mutation(api.users.mutation.ensureUserProfile, {});
+  const { as } = await signIn(t, userId);
+  await as.mutation(api.users.mutation.ensureUserProfile, {});
   const found = await t.query(api.users.query.getProfileByDisplayName, { displayName: 'ada-2' });
   expect(found?.userId).toBe(userId);
 });
@@ -186,7 +184,7 @@ describe('a sign-in name in another script', () => {
   test('gives a new member a name the profile form accepts', async () => {
     const t = createBackend();
     const userId = await t.run((ctx) => ctx.db.insert('users', { name: '홍길동' }));
-    const as = t.withIdentity({ subject: `${userId}|session` });
+    const { as } = await signIn(t, userId);
     await as.mutation(api.users.mutation.ensureUserProfile, {});
     const displayName = (await as.query(api.users.query.currentUser, {}))?.profile?.displayName;
     expect(displayName).toMatch(/^User-/);

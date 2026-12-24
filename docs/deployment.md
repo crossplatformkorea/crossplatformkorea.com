@@ -154,6 +154,11 @@ Practically:
    **If it predates `convex/posts/announce.ts` or #29, check the Schedules page
    as well** — see the note on scheduled functions below.
 
+   **If it predates Convex Auth 2 (`convex/members.ts`), clear `sessionId` in
+   every `pushSubscriptions` row in the Convex dashboard first.** The older schema
+   refuses the new session ids. Members then sign in again, and
+   `JWT_PRIVATE_KEY` and `JWKS` must still be set.
+
    No workflow does this for you. Dispatching `Deploy to Production` will not:
    the job is guarded by `if: github.ref == 'refs/heads/main'`, so a dispatch
    from a tag or an older branch is skipped and still reported as a successful
@@ -294,10 +299,11 @@ Two things to expect before turning it on:
   is the trade for it no longer lying about the backend.
 - It also starts with no environment variables beyond the project's preview
   defaults. The backend reads `AUTH_RESEND_KEY`, `VAPID_PRIVATE_KEY`,
-  `VITE_VAPID_PUBLIC_KEY`, `VAPID_SUBJECT`, `CHAT_KEY_SECRET`, `SITE_URL`, the GitHub OAuth credentials and the
-  `@convex-dev/auth` JWT keys; `convex deploy` succeeds without them and
-  sign-in then fails at runtime. Set preview defaults in the Convex dashboard
-  first.
+  `VITE_VAPID_PUBLIC_KEY`, `VAPID_SUBJECT`, `CHAT_KEY_SECRET` and `SITE_URL`; `convex deploy` succeeds without them
+  and the features that need them then fail at runtime. Without `AUTH_GITHUB_ID`
+  and `AUTH_GITHUB_SECRET` the deploy itself fails. Set preview defaults in the
+  Convex dashboard first. GitHub sign-in returns only to `SITE_URL`, so in a
+  preview use an emailed code.
 
 Convex deletes preview deployments a few days after they are created — five on
 the free plan — so no cleanup job is needed. It is age-based, not idleness:

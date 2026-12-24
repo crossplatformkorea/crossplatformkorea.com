@@ -1,11 +1,13 @@
-import { getAuthSessionId } from '@convex-dev/auth/server';
+import { components } from '../_generated/api';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
+import { sessionLifetime } from '../members';
 
-/** The caller's session, or `undefined` when its token names none. */
-export async function currentSessionId(ctx: QueryCtx): Promise<Id<'authSessions'> | undefined> {
-  const sessionId = await getAuthSessionId(ctx);
-  return (sessionId && ctx.db.normalizeId('authSessions', sessionId)) || undefined;
+/** The caller's session, or `undefined` when it is over. */
+export async function currentSessionId(ctx: QueryCtx): Promise<string | undefined> {
+  const sessionId = (await ctx.auth.getUserIdentity())?.subject;
+  const live = sessionId && (await ctx.runQuery(components.auth.public.getSession, { sessionId }));
+  return live ? sessionId : undefined;
 }
 
 /**
@@ -23,11 +25,13 @@ export async function liveSubscriptions(
     .withIndex('by_userId', (q) => q.eq('userId', userId))
     .collect();
   const active = all.filter(({ isActive }) => isActive);
-  const live = await Promise.all(
-    active.map(async ({ sessionId }) => {
-      const session = sessionId && (await ctx.db.get(sessionId));
-      return session && session.expirationTime > Date.now();
-    }),
+  if (active.length === 0) return [];
+
+  // An expired session stays in the list until something removes it.
+  const oldest = Date.now() - sessionLifetime.sessionMaxLifetimeSeconds * 1000;
+  const sessions = await ctx.runQuery(components.auth.public.listSessions, { userId });
+  const live = new Set(
+    sessions.filter(({ creationTime }) => creationTime > oldest).map(({ sessionId }) => sessionId),
   );
-  return active.filter((_, index) => live[index]);
+  return active.filter(({ sessionId }) => sessionId !== undefined && live.has(sessionId));
 }

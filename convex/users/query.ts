@@ -44,7 +44,6 @@ export const currentUser = query({
           displayNameLower: v.optional(v.string()),
         }),
       ),
-      tokenIdentifier: v.optional(v.string()),
     }),
     v.null(),
   ),
@@ -64,18 +63,8 @@ export const currentUser = query({
         .withIndex('by_user', (q) => q.eq('userId', userId))
         .first();
 
-      // 인증 정보에서 tokenIdentifier 가져오기
-      let tokenIdentifier: string | undefined;
-      try {
-        const authInfo = await ctx.auth.getUserIdentity();
-        tokenIdentifier = authInfo?.tokenIdentifier;
-      } catch (error) {
-        console.error('Failed to get auth identity:', error);
-      }
-
       return {
         ...user,
-        tokenIdentifier,
         profile: profile || undefined,
         displayName: profile?.displayName,
         avatarUrl: profile?.avatarUrl || user.image || undefined,

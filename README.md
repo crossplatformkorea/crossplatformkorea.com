@@ -56,7 +56,7 @@ Node.js 22.24.0와 Bun 1.2.21이 필요합니다.
 
 ```sh
 bun install     # 의존성 설치
-bun run setup   # Convex 개발 배포 연결 + 인증 초기화 (최초 1회)
+bun run setup   # Convex 개발 배포 연결 (최초 1회, CONTRIBUTING.md 참고)
 bun run dev     # 웹 + Convex 백엔드 동시 실행
 ```
 

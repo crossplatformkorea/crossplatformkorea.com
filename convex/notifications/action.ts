@@ -4,7 +4,7 @@ import { action, internalAction, ActionCtx } from '../_generated/server';
 import { internal } from '../_generated/api';
 import { v } from 'convex/values';
 import { sendNotification, setVapidDetails } from 'web-push';
-import { getAuthUserId } from '@convex-dev/auth/server';
+import { getActionUserId } from '../utils/actionUserId';
 
 // VAPID 키 설정 (환경 변수에서 가져오기)
 const vapidDetails = {
@@ -137,7 +137,7 @@ export const sendTestPush = action({
     errors: string[];
   }> => {
     try {
-      const userId = await getAuthUserId(ctx);
+      const userId = await getActionUserId(ctx);
       if (!userId) {
         return {
           success: false,

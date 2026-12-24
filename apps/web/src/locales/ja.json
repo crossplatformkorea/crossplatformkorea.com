@@ -78,6 +78,8 @@
     },
     "auth": {
       "required": "認証が必要です",
+      "emailInvalid": "正しいメールアドレスを入力してください。",
+      "tooManyAttempts": "試行回数が多すぎます。しばらくしてからもう一度お試しください。",
       "loginRequired": "ログインが必要です"
     },
     "username": {

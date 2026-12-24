@@ -20,17 +20,9 @@ export const add = mutation({
     const title = args.title.trim();
     const description = args.description.trim();
 
-    // Get the user's identity
     const userId = await getAuthUserId(ctx);
-    const identity = await ctx.auth.getUserIdentity();
-
-    if (!identity || !userId) {
-      throw new ConvexError(ErrorCode.AUTH_REQUIRED);
-    }
-
-    // Extract user information from identity
-    // Change null to undefined to match the expected type
-    const userEmail = identity.email || undefined;
+    if (!userId) throw new ConvexError(ErrorCode.AUTH_REQUIRED);
+    const userEmail = (await ctx.db.get(userId))?.email;
 
     // Validate inputs
     if (title.length < 3) {
@@ -64,13 +56,8 @@ export const vote = mutation({
   handler: async (ctx, args) => {
     const { id } = args;
 
-    // Get the user's identity
-    const identity = await ctx.auth.getUserIdentity();
     const userId = await getAuthUserId(ctx);
-
-    if (!identity || !userId) {
-      throw new ConvexError(ErrorCode.AUTH_REQUIRED);
-    }
+    if (!userId) throw new ConvexError(ErrorCode.AUTH_REQUIRED);
 
     // Get the current feature request
     const request = await ctx.db.get(id);

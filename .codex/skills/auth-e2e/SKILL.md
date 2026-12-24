@@ -16,14 +16,16 @@ live-provider evidence distinct.
   destinations are rejected.
 - Email OTPs are eight digits, expire after fifteen minutes, and are never
   logged, committed, quoted, or captured in screenshots.
-- GitHub uses the provider issuer `https://github.com/login/oauth`.
+- Ten wrong codes in an hour close an address, and a new code does not reopen it.
+- GitHub's callback is `<CONVEX_SITE_URL>/api/auth/callback/github/callback`.
 - OTP and GitHub identities link only when the provider supplies the same unique
   verified email. Never merge by an unverified email, display name, or guess.
 
 ## Safe verification
 
-Read `convex/auth.ts`, `convex/ResendOTP.ts`, the sign-in UI, and the installed
-Convex Auth account-linking implementation. Run lint, TypeScript, and the web
+Read `convex/auth.ts`, `convex/members.ts` (account linking), `convex/emailCodes.ts`,
+`convex/ResendOTP.ts` and the sign-in UI. Email codes call an internal function of
+Convex Auth, so check that call whenever the package is updated. Run lint, TypeScript, and the web
 build. Verify redirect and form states locally without sending an email.
 
 ## Live provider lane
@@ -34,7 +36,7 @@ credentials and OTPs directly; never inspect browser storage or copy them into
 tools.
 
 For account linking, compare redacted before/after counts in the exact target
-deployment. A pass requires one canonical user and two provider accounts for the
-same verified email, with existing profile/content ownership preserved. If the
+deployment. A pass requires one user with that verified email and one GitHub
+account pointing to them, with existing profile/content ownership preserved. If the
 test cannot prove the exact deployment or unique verified email, report it as
 blocked rather than passed.

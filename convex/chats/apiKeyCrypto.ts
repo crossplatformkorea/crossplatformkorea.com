@@ -17,7 +17,7 @@ function fromBase64(text: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 }
 
-async function importSecret(): Promise<CryptoKey> {
+async function importSecret() {
   const secret = process.env.CHAT_KEY_SECRET;
   if (!secret) throw new Error('CHAT_KEY_SECRET is not set on this deployment');
   const bytes = fromBase64(secret.trim());
