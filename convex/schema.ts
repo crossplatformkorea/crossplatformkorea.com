@@ -11,7 +11,8 @@ export default defineSchema({
     // Set once the member proved the address; only then may it find them.
     emailVerificationTime: v.optional(v.number()),
   }).index('email', ['email']),
-  // The accounts of Convex Auth 1, read by `members.migrateGithubAccounts`.
+  // Whose an address is ('email', or 'resend-otp-<locale>' from Convex Auth 1) and,
+  // from version 1, whose a GitHub account is; see members.ts.
   authAccounts: defineTable({
     userId: v.id('users'),
     provider: v.string(),
@@ -19,7 +20,9 @@ export default defineSchema({
     secret: v.optional(v.string()),
     emailVerified: v.optional(v.string()),
     phoneVerified: v.optional(v.string()),
-  }),
+  })
+    .index('userIdAndProvider', ['userId', 'provider'])
+    .index('providerAndAccountId', ['provider', 'providerAccountId']),
   // Sign-in codes sent by email, one per address; see emailCodes.ts.
   emailCodes: defineTable({
     email: v.string(),

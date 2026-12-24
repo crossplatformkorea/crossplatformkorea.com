@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
-import { api, components, internal } from '../../convex/_generated/api';
+import { api, internal } from '../../convex/_generated/api';
 import type { Id } from '../../convex/_generated/dataModel';
 import { addMember, createBackend, signIn, withToken, type Backend } from './setup';
 
@@ -141,39 +141,84 @@ describe('a GitHub sign-in', () => {
     expect(await member(t, { email: 'eve@example.com' })).not.toBe(claimed);
   });
 
-  test('refreshes the name and picture but not the email', async () => {
+  const v1Account = (t: Backend, userId: Id<'users'>, provider: string, id: string, more = {}) =>
+    t.run((ctx) =>
+      ctx.db.insert('authAccounts', { userId, provider, providerAccountId: id, ...more }),
+    );
+
+  test('finds the owner since Convex Auth 1, whatever email GitHub gives now', async () => {
     const t = createBackend();
-    const { userId } = await addMember(t, 'Ada');
+    const ada = await addMember(t, 'Ada');
+    const eve = await addMember(t, 'Eve');
+    await v1Account(t, ada.userId, 'github', '1001');
+    await v1Account(t, eve.userId, 'resend-otp-ko', '1001');
+    for (const email of ['moved@example.com', 'eve@example.com', 'ada@example.com']) {
+      expect(await member(t, { email })).toBe(ada.userId);
+    }
+  });
+
+  const signedIn = async (t: Backend, userId: Id<'users'>, changes: Partial<typeof profile>) => {
     await t.mutation(internal.members.updateFromGithub, {
-      method: { name: 'github', profile: { ...profile, name: 'Ada L', email: 'x@example.com' } },
+      method: { name: 'github', profile: { ...profile, ...changes } },
       userId,
     });
-    const [user] = await users(t);
-    expect(user).toMatchObject({
+    return await t.run((ctx) => ctx.db.get(userId));
+  };
+
+  test('refreshes the name, picture and verified email', async () => {
+    const t = createBackend();
+    const { userId } = await addMember(t, 'Ada');
+    await addMember(t, 'Eve');
+    expect(await signedIn(t, userId, { name: 'Ada L', email: 'New@Example.com' })).toMatchObject({
       name: 'Ada L',
       image: profile.avatarUrl,
-      email: 'ada@example.com',
+      email: 'new@example.com',
     });
+    // Not to one that is unverified or belongs to someone else.
+    const kept = { email: 'new@example.com' };
+    expect(
+      await signedIn(t, userId, { email: 'x@example.com', emailVerified: false }),
+    ).toMatchObject(kept);
+    expect(await signedIn(t, userId, { email: 'eve@example.com' })).toMatchObject(kept);
+  });
+
+  test('verifies the address of a member who joined without one', async () => {
+    const t = createBackend();
+    const userId = await member(t, { emailVerified: false });
+    expect((await signedIn(t, userId, {}))?.emailVerificationTime).toBeNumber();
+    expect(await whoIs(t, 'ada@example.com', await send(t, 'ada@example.com'))).toBe(userId);
+  });
+
+  test('changes nothing about where a member gets codes', async () => {
+    const t = createBackend();
+    const ada = await addMember(t, 'Ada');
+    const eve = await addMember(t, 'Eve');
+    await whoIs(t, 'ada@example.com', await send(t, 'ada@example.com'));
+    await v1Account(t, eve.userId, 'resend-otp-ko', 'eve@example.com', {
+      emailVerified: 'eve@example.com',
+    });
+    for (const [{ userId }, name] of [
+      [ada, 'ada'],
+      [eve, 'eve'],
+    ] as const) {
+      await signedIn(t, userId, { email: `${name}@new.example.com` });
+      for (const email of [`${name}@new.example.com`, `${name}@example.com`]) {
+        expect(await whoIs(t, email, await send(t, email))).toBe(userId);
+        expect(await member(t, { id: '9', email })).toBe(userId);
+      }
+    }
   });
 });
 
-test('GitHub accounts of Convex Auth 1 keep their member, however often they are copied', async () => {
+test('an address someone only asked a code for is not theirs', async () => {
   const t = createBackend();
-  const ada = await addMember(t, 'Ada');
-  const eve = await addMember(t, 'Eve');
-  const account = (userId: Id<'users'>, provider: string, providerAccountId: string) =>
-    t.run((ctx) => ctx.db.insert('authAccounts', { userId, provider, providerAccountId }));
-  await account(ada.userId, 'github', '1001');
-  await account(eve.userId, 'github', '1002');
-  await account(eve.userId, 'resend-otp-ko', 'eve@example.com');
-
-  const migrate = () => t.mutation(internal.members.migrateGithubAccounts, {});
-  expect(await migrate()).toEqual({ copied: 2, present: 0, conflicts: 0 });
-  expect(await migrate()).toEqual({ copied: 0, present: 2, conflicts: 0 });
-  const owner = await t.query(components.authGithub.provider.getUserIdByAccount, {
-    providerAccountId: '1001',
+  const stranger = await t.run(async (ctx) => {
+    const userId = await ctx.db.insert('users', { email: 'ada@example.com' });
+    const row = { userId, provider: 'resend-otp-ko', providerAccountId: 'ada@example.com' };
+    await ctx.db.insert('authAccounts', row);
+    return userId;
   });
-  expect(owner).toBe(ada.userId);
+  expect(await whoIs(t, 'ada@example.com', await send(t, 'ada@example.com'))).not.toBe(stranger);
 });
 
 describe('a session', () => {

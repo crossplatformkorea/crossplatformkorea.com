@@ -3,7 +3,7 @@ import { ConvexError, v } from 'convex/values';
 import { components, internal } from './_generated/api';
 import { action, internalMutation, mutation } from './_generated/server';
 import { ErrorCode } from './constants';
-import { memberForEmail, normalizeEmail, sessionLifetime } from './members';
+import { memberForEmail, normalizeEmail, rememberEmail, sessionLifetime } from './members';
 import { sendCodeEmail } from './ResendOTP';
 import { randomDigits, sha256Hex } from './utils/otp';
 import { localeValidator } from './validators';
@@ -99,12 +99,15 @@ export const signInWithEmailCode = mutation({
     await ctx.db.delete(sent._id);
     await limiter.reset(ctx, 'wrongEmailCode', { key: email });
 
+    const userId = await memberForEmail(ctx, email);
+    await rememberEmail(ctx, email, userId);
+
     // Convex Auth has no public way to add a sign-in method yet. This is what its
     // own methods call after they verify someone, so check it on every update.
     const tokens = await ctx.runMutation(components.auth.public._internal_dangerous_signIn, {
       claims: { method: 'emailCode', profile: { email } },
       componentPath: 'emailCode',
-      userId: await memberForEmail(ctx, email),
+      userId,
       ...sessionLifetime,
     });
     return { status: 'complete' as const, tokens };

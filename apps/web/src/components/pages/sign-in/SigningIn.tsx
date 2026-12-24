@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthActions } from '@convex-dev/auth/react';
 import { useOauth, useSignInWithGithub } from '@convex-dev/auth/methods/github/react';
 import { useAction, useConvexAuth, useMutation } from 'convex/react';
+import { ConvexError } from 'convex/values';
 import { SiGithub } from '@icons-pack/react-simple-icons';
 import { ArrowLeft, ArrowRight, Mail, ShieldCheck } from 'lucide-react';
 import { api } from '@convex/_generated/api';
+import { ErrorCode } from '@convex/constants';
 import { t, getLocale } from '../../../lib/i18n';
 import { cn, devConsole } from '../../../lib/utils';
 import { userFacingErrorMessage } from '../../../lib/errors';
@@ -66,6 +68,10 @@ export default function SigningIn({ returnTo }: SigningInProps) {
     } catch (sendError) {
       devConsole.error('Error sending verification code:', sendError);
       setError(userFacingErrorMessage(sendError, t('signIn.errors.sendCodeFailed')));
+      // The last code that was sent still works, so let the member enter it.
+      if (sendError instanceof ConvexError && sendError.data === ErrorCode.TOO_MANY_ATTEMPTS) {
+        setIsCodeSent(true);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -166,7 +172,8 @@ export default function SigningIn({ returnTo }: SigningInProps) {
   }, [pendingProfileEmail, isAuthenticated, createOrUpdateUser, navigate, returnTo]);
 
   // Leaving GitHub's page without signing in is not a failure worth a message.
-  const githubError = flowError && flowError.error !== 'ACCESS_DENIED' && !isGitHubLoading;
+  const githubError =
+    !showEmailForm && !isGitHubLoading && flowError && flowError.error !== 'ACCESS_DENIED';
   const shownError = error ?? (githubError ? t('signIn.errors.githubFailed') : null);
   const errorMessage = shownError ? (
     <div
@@ -232,7 +239,10 @@ export default function SigningIn({ returnTo }: SigningInProps) {
           </Button>
           <Button
             type="button"
-            onClick={() => setIsCodeSent(false)}
+            onClick={() => {
+              setError(null);
+              setIsCodeSent(false);
+            }}
             variant="ghost"
             size="lg"
             className="w-full"

@@ -1,6 +1,5 @@
 import { vGithubProfile } from '@convex-dev/auth/methods/github/server';
 import { v } from 'convex/values';
-import { components } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { internalMutation, type MutationCtx, type QueryCtx } from './_generated/server';
 
@@ -14,34 +13,63 @@ export const sessionLifetime = {
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
-/** The one member who has proved that this address is theirs. */
-async function memberWithEmail(ctx: QueryCtx, email: string) {
+const account = (ctx: QueryCtx, provider: string, providerAccountId: string) =>
+  ctx.db
+    .query('authAccounts')
+    .withIndex('providerAndAccountId', (q) =>
+      q.eq('provider', provider).eq('providerAccountId', providerAccountId),
+    )
+    .unique();
+
+// The last three are from Convex Auth 1, which had one per language.
+const EMAIL_PROVIDERS = ['email', 'resend-otp-ko', 'resend-otp-en', 'resend-otp-ja'];
+
+/**
+ * The one member who has proved that this address is theirs. Version 1 added an
+ * account as soon as a code was asked for, so only a verified one counts.
+ */
+async function findByEmail(ctx: QueryCtx, email: string): Promise<Id<'users'> | null> {
+  // Where a member gets codes stays theirs, though GitHub may give another address.
+  for (const provider of EMAIL_PROVIDERS) {
+    const known = await account(ctx, provider, email);
+    if (known?.emailVerified === email) return known.userId;
+  }
   const owners = await ctx.db
     .query('users')
     .withIndex('email', (q) => q.eq('email', email))
     .filter((q) => q.neq(q.field('emailVerificationTime'), undefined))
     .take(2);
-  return owners.length === 1 ? owners[0] : null;
+  return owners.length === 1 ? owners[0]._id : null;
 }
 
 /** The member to sign in once `email` is proved, created on their first visit. */
-export async function memberForEmail(ctx: MutationCtx, email: string): Promise<Id<'users'>> {
-  const member = await memberWithEmail(ctx, email);
-  return (
-    member?._id ?? (await ctx.db.insert('users', { email, emailVerificationTime: Date.now() }))
-  );
+export const memberForEmail = async (ctx: MutationCtx, email: string): Promise<Id<'users'>> =>
+  (await findByEmail(ctx, email)) ??
+  (await ctx.db.insert('users', { email, emailVerificationTime: Date.now() }));
+
+/** Record that this member gets codes at this address. */
+export async function rememberEmail(ctx: MutationCtx, email: string, userId: Id<'users'>) {
+  if (await account(ctx, 'email', email)) return;
+  await ctx.db.insert('authAccounts', {
+    userId,
+    provider: 'email',
+    providerAccountId: email,
+    emailVerified: email,
+  });
 }
 
 const githubMethod = v.object({ name: v.literal('github'), profile: vGithubProfile });
 
 /**
- * The member for a GitHub account that signs in for the first time: whoever
- * already uses its verified email, or someone new.
+ * The member for a GitHub account that Convex Auth 2 has not seen yet: its owner
+ * since version 1, else whoever uses its verified email, else someone new.
  */
 export const fromGithub = internalMutation({
   args: { method: githubMethod },
   returns: v.id('users'),
   handler: async (ctx, { method: { profile } }) => {
+    const known = await account(ctx, 'github', profile.id);
+    if (known) return known.userId;
     if (profile.email && profile.emailVerified) {
       return await memberForEmail(ctx, normalizeEmail(profile.email));
     }
@@ -51,42 +79,18 @@ export const fromGithub = internalMutation({
   },
 });
 
-/** Runs on every GitHub sign-in. The email stays: it is how a code finds the member. */
+/** Runs on every GitHub sign-in, so the member's details follow their GitHub account. */
 export const updateFromGithub = internalMutation({
   args: { method: githubMethod, userId: v.id('users') },
   returns: v.null(),
   handler: async (ctx, { method: { profile }, userId }) => {
     await ctx.db.patch(userId, { name: profile.name ?? profile.login, image: profile.avatarUrl });
-    return null;
-  },
-});
-
-/**
- * Copy the GitHub accounts of Convex Auth 1 to version 2, so their owners stay
- * the same members. Email accounts need no copy: a code finds its member by the
- * verified email. Safe to repeat; `conflicts` must be 0.
- */
-export const migrateGithubAccounts = internalMutation({
-  args: {},
-  returns: v.object({ copied: v.number(), present: v.number(), conflicts: v.number() }),
-  handler: async (ctx) => {
-    const result = { copied: 0, present: 0, conflicts: 0 };
-    const { getUserIdByAccount, _internal_dangerous_createAccount: createAccount } =
-      components.authGithub.provider;
-    for (const { provider, providerAccountId, userId } of await ctx.db
-      .query('authAccounts')
-      .collect()) {
-      if (provider !== 'github') continue;
-      const owner = await ctx.runQuery(getUserIdByAccount, { providerAccountId });
-      if (owner === null) {
-        await ctx.runMutation(createAccount, { providerAccountId, userId });
-        result.copied++;
-      } else if (owner === userId) {
-        result.present++;
-      } else {
-        result.conflicts++;
-      }
+    if (!profile.email || !profile.emailVerified) return null;
+    const email = normalizeEmail(profile.email);
+    const owner = await findByEmail(ctx, email);
+    if (owner === null || owner === userId) {
+      await ctx.db.patch(userId, { email, emailVerificationTime: Date.now() });
     }
-    return result;
+    return null;
   },
 });

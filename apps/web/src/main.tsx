@@ -35,6 +35,9 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <ConvexAuthProvider
       client={convex}
+      // Not the default: a tab still running Convex Auth 1 uses that one, and
+      // would delete the new session of the other tabs.
+      storageNamespace={`v2 ${convex.url}`}
       api={{
         refreshSession: api.auth.refreshSession,
         signOut: api.auth.signOut,

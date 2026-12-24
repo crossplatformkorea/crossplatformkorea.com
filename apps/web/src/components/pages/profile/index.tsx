@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 // import { useConvexAuth } from 'convex/react';
 import { useQuery, useMutation } from 'convex/react';
 import { api } from '@convex/_generated/api';
-import { useAuthActions } from '@convex-dev/auth/react';
+import { useSignOut } from '../../../hooks/useSignOut';
 import { devConsole, isImeComposing } from '@/lib/utils';
 import { userFacingErrorMessage } from '@/lib/errors';
 // Import translation utility for error messages
@@ -37,8 +37,9 @@ export default function ProfilePage() {
   const { isAuthenticated, isLoading, requireAuth } = useAuthStore(); // Added
   const navigate = useNavigate();
   useMetaTags({ title: `${t('common.profile')} | Cross-Platform Korea`, noindex: true });
-  const { signOut } = useAuthActions();
+  const signOut = useSignOut();
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
 
   // Refs for file input
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -457,6 +458,7 @@ export default function ProfilePage() {
   // Handle sign out
   const handleSignOut = async () => {
     setIsSigningOut(true);
+    setSignOutFailed(false);
     try {
       await signOut();
       setTimeout(() => {
@@ -464,6 +466,7 @@ export default function ProfilePage() {
       }, 1000);
     } catch (error) {
       devConsole.error('Error signing out:', error);
+      setSignOutFailed(true);
       setIsSigningOut(false);
     }
   };
@@ -488,6 +491,12 @@ export default function ProfilePage() {
             </div>
           }
         />
+
+        {signOutFailed && (
+          <p role="alert" className="mb-4 text-right text-sm text-destructive">
+            {t('signIn.errors.signOutFailed')}
+          </p>
+        )}
 
         {/* Profile Image and Display Name Card */}
         <ProfileDisplay
