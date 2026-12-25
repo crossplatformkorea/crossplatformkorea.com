@@ -2,6 +2,16 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
+    <!-- The site's old address. GitHub sign-in returns only to the new one, so move
+         visitors there first, and stop this page before the app starts. -->
+    <script>
+      if (location.hostname === 'crossplatformkorea.hyo.dev') {
+        window.stop();
+        location.replace(
+          'https://crossplatformkorea.com' + location.pathname + location.search + location.hash,
+        );
+      }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="stylesheet" href="/src/index.css" />
     <link rel="icon" href="/assets/favicon.png" />

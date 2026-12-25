@@ -248,6 +248,13 @@ names, skip the post unless it is still public. If
 the author, skipping anyone who already holds a `MENTIONED` notification for
 the post without a `commentId`.
 
+## The old address
+
+`crossplatformkorea.hyo.dev` is still connected to the same Hosting site, and
+`firebase.json` cannot tell two addresses apart. So the first script in
+`apps/web/index.html` sends visitors from there to the same page on
+`crossplatformkorea.com`. GitHub sign-in needs this: it returns only to `SITE_URL`.
+
 ## The key that encrypts members' OpenAI keys
 
 `apiKeys.encryptedKey` is encrypted with `CHAT_KEY_SECRET`, a variable on the
