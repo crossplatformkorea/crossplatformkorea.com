@@ -5,7 +5,10 @@
 #   website-local.sh start          prints the folder, the page and a sign-in snippet
 #   website-local.sh stop <folder>  stops the servers it started and deletes the folder
 set -euo pipefail
+# These would point the Convex command at a real deployment.
+unset CONVEX_DEPLOY_KEY CONVEX_DEPLOYMENT CONVEX_DEPLOYMENT_TOKEN CONVEX_OVERRIDE_ACCESS_TOKEN CONVEX_SELF_HOSTED_URL CONVEX_SELF_HOSTED_ADMIN_KEY CONVEX_URL
 REPO="$(cd "$(dirname "$0")/../../../.." && pwd)"
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 
 if [ "${1:-}" = stop ]; then
   W="${2:?folder}"
@@ -30,6 +33,8 @@ else
   W="$(mktemp -d)"
 fi
 touch "$W/website-local"; : > "$W/pids"
+# A start that fails leaves nothing behind.
+trap 'code=$?; trap - EXIT; [ $code = 0 ] || { cp "$W/convex.log" "${TMPDIR:-/tmp}/website-local-failed.log" 2>/dev/null || true; cd /; "$SELF" stop "$W"; }; exit $code' EXIT
 # The database syncs every write, which takes half a second on the SD card, so
 # the site lives in memory. "$W/p" points there.
 P="$W/p"; DISK="$(hdiutil attach -nomount ram://4194304 | awk '{print $1}')"; echo "$DISK" > "$W/ramdisk"
@@ -59,11 +64,12 @@ export CONVEX_AGENT_MODE=anonymous
 nohup bunx convex dev --tail-logs disable > "$W/convex.log" 2>&1 &
 echo $! >> "$W/pids"
 for _ in $(seq 60); do [ -f .env.local ] && nc -z 127.0.0.1 3210 2>/dev/null && break; sleep 1; done
+grep -qE '^CONVEX_DEPLOYMENT="?(anonymous|local):' .env.local || { echo "no local Convex server" >&2; exit 1; }
 # A push running at the same moment can refuse a change, so try again.
 setenv() { cat > "$W/value"; for _ in 1 2 3 4 5; do bunx convex env set "$1" < "$W/value" > /dev/null 2>&1 && return; sleep 1; done; echo "could not set $1" >&2; exit 1; }
 openssl rand -base64 32 | setenv CHAT_KEY_SECRET
 echo http://localhost:5199 | setenv SITE_URL
-for name in AUTH_GITHUB_ID AUTH_GITHUB_SECRET AUTH_RESEND_KEY; do echo local | setenv "$name"; done
+for name in AUTH_GITHUB_ID AUTH_GITHUB_SECRET AUTH_RESEND_KEY CPK_WORKER_TOKEN; do echo local | setenv "$name"; done
 touch convex/auth.ts
 for _ in $(seq 60); do grep -q "Convex functions ready" "$W/convex.log" && break; sleep 1; done
 grep -q "Convex functions ready" "$W/convex.log" || { tail -20 "$W/convex.log" >&2; exit 1; }

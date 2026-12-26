@@ -31,17 +31,18 @@ These wait for the maintainer, written up as a proposal while the rounds go on:
 
 ## Prepare
 
-1. Fetch, and start a new `feat/<kebab-case>` branch from `origin/main`. If the checkout
-   holds someone's unfinished work, leave it alone and use a separate worktree.
+1. Fetch. When the log shows an interrupted run, go on in its branch and worktree.
+   Otherwise start a new `feat/<kebab-case>` branch from `origin/main`. If the checkout holds
+   someone's unfinished work, leave it alone and use a separate worktree.
 2. Read `AGENTS.md`, `CONTRIBUTING.md`, `docs/deployment.md` and `$project-workflows`.
 3. List the open PRs and issues, so no round redoes work in flight.
 4. Open the log, `tmp/loop-enhance/log.md` in the main checkout (Git ignores it;
    `git worktree list` shows the main checkout first). Read what earlier runs
    tried, left for later and asked, and the maintainer's answers.
 
-Write to the log after every step, so an interrupted run resumes from it: round,
-person, what was run, each finding with its verdict, the fix and its proof, what
-is left.
+Write to the log after every step, so an interrupted run resumes from it: branch
+and worktree, round, person, what was run, each finding with its verdict, the fix
+and its proof, what is left.
 
 ## Who Plays Each Round
 
@@ -55,7 +56,7 @@ time.
 | 3 | Two members at once | Both comment, like, vote, edit and delete on the same post, request and showcase, with both screens open |
 | 4 | Keyboard and screen reader user | The same work without a pointer, in dark mode, at 200% zoom and with reduced motion |
 | 5 | Member with bad luck | Lose the network while posting, press twice, leave an old tab open across a new build, a session that ended, a picture that is too large, very long text |
-| 6 | Administrator | Moderation, showcases, scheduled posts and the content API in `docs/mcp-content-api.md`, with right, wrong and missing keys |
+| 6 | Administrator | Moderation of posts and showcases, and the `/admin` routes of `convex/http.ts` for scheduled posts, with a right, a wrong and a missing key |
 | 7 | Docs reader | Follow one page and one blog post of `apps/docs` to the end in Korean and in English: links, commands, pictures, search |
 | 8 | Contributor and maintainer | Set up from `CONTRIBUTING.md`, then take five leads others left behind |
 
@@ -67,6 +68,12 @@ S=.codex/skills/upgrade-game-model/scripts
 $S/website-local.sh start          # prints the address, a sign-in line and its folder
 $S/website-local.sh stop <folder>
 ```
+
+It signs members in with a shortcut, so for the sign-in step of round 2 run
+`website-auth.sh` on a fresh folder: it uses the real forms, with stand-ins for GitHub
+and the mail server. For round 6 the `/admin` routes are on http://127.0.0.1:3211 and the
+key is `local`. The server runs a copy of `convex`: stop and start it after a change
+there, or you test the old code.
 
 Round 8 finds its leads here. A hit is a lead, not a finding:
 
@@ -108,11 +115,12 @@ gh issue list --state closed --search 'reason:"not planned"'
    same fault everywhere else: posts, comments, showcases, feature requests and profiles, both languages, both themes, phone and desktop. Fix them together, and change the
    guide with the code.
 5. **Prove it.** Repeat the step that failed. A code fix has a test that fails on
-   the old code. Run the checks below that cover the touched paths, then commit
-   that one fix alone, with its reason, so it can be taken back alone.
+   the old code. Run the checks below that cover the touched paths.
 6. **Teach it.** A fault no check caught gets a test or an audit. A request the
    maintainer had to repeat gets a rule in `AGENTS.md`. A limit that still stands
    gets its blocker named beside the code.
+7. **Commit** that one fix with what it teaches, alone and with its reason, so it can
+   be taken back alone.
 
 A round is over when its person finished the task or was blocked, and everything
 written down has a verdict. What does not fit goes to the log for the next visit.
@@ -136,7 +144,7 @@ a vendor's rule, read the vendor's current page or source too. Decide:
 
 | What the search shows | What to do |
 | --- | --- |
-| It contradicts its own docs or how a tool it uses works, or it loses something a member wrote | Fix it |
+| It loses something a member wrote, or it breaks what its docs promise and a test, a release note or the vendor confirms the docs | Fix it |
 | It was decided, and the reason holds | Leave the code. If the reason was hard to find, write it beside the code |
 | It was decided, but the reason is gone | Run the very case it was made for without it, then fix it. If that cannot run here, ask |
 | Current `main` already solves it, or the lead was wrong | Drop the lead and log why |
@@ -180,11 +188,12 @@ or account counts only for the part that ran.
 2. Have a fresh reviewer, a subagent where the host has one, read the final diff
    without your reasons and list every behavior and fact it changes, removes or
    narrows. Take back each one the log cannot justify.
-3. Stop the servers, simulators and browser tabs you started, and remove temporary
-   folders. With no commits, delete the branch and return to `main`. Otherwise
+3. Correct this file where a round showed a wrong or missing step, and commit it.
+4. Stop the servers, simulators and browser tabs you started, and remove temporary
+   folders, but keep the log. With no commits, remove the worktree if you made one,
+   then delete the branch; a checkout you switched goes back to `main`. Otherwise
    leave the branch for the maintainer, unless the request said to ship it.
 
 Report in the language of the request: what got better for whom, one line per
 round; every behavior that changed; the questions about intent; what is
-unverified; the proposals that wait; and the branch name. Correct this file when a
-round showed a wrong or missing step.
+unverified; the proposals that wait; and the branch name.

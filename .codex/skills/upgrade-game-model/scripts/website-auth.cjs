@@ -6,12 +6,12 @@ const read = (q) => new Promise((r) => { let b = ''; q.on('data', (d) => (b += d
 const json = (r, x) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(x)); };
 const mails = {}; let github = {};
 const servers = [
-  http.createServer(async (q, r) => { const m = JSON.parse(await read(q)); mails[[m.to].flat()[0]] = m.text.match(/\d{8}/)[0]; json(r, { id: 'x' }); }).listen(5499),
+  http.createServer(async (q, r) => { const m = JSON.parse(await read(q)); mails[[m.to].flat()[0]] = m.text.match(/\d{8}/)[0]; json(r, { id: 'x' }); }).listen(5499, '127.0.0.1'),
   http.createServer(async (q, r) => { const u = new URL(q.url, 'http://localhost:5500');
     if (u.pathname.endsWith('/authorize')) { const to = new URL(u.searchParams.get('redirect_uri')); to.searchParams.set('state', u.searchParams.get('state')); to.searchParams.set(...(github.deny ? ['error', 'access_denied'] : ['code', 'c'])); r.writeHead(302, { location: to.href }); return r.end(); }
     if (u.pathname.endsWith('/access_token')) { await read(q); return json(r, { access_token: 't', token_type: 'bearer' }); }
-    json(r, u.pathname.endsWith('/emails') ? github.emails : github.user); }).listen(5500),
-  http.createServer((q, r) => { const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' }; let f = path.join(dist, decodeURIComponent(new URL(q.url, base).pathname)); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(dist, 'index.html'); r.setHeader('content-type', types[path.extname(f)] ?? 'application/octet-stream'); fs.createReadStream(f).pipe(r); }).listen(5198),
+    json(r, u.pathname.endsWith('/emails') ? github.emails : github.user); }).listen(5500, '127.0.0.1'),
+  http.createServer((q, r) => { const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json' }; let f = path.join(dist, path.posix.normalize('/' + decodeURIComponent(new URL(q.url, base).pathname))); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(dist, 'index.html'); r.setHeader('content-type', types[path.extname(f)] ?? 'application/octet-stream'); fs.createReadStream(f).pipe(r); }).listen(5198, '127.0.0.1'),
 ];
 const members = () => +execSync('bunx convex run localtest:members').toString();
 (async () => {

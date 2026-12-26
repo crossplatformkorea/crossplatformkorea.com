@@ -7,6 +7,8 @@
 #   website-compare.sh styles <folder> <a> <b>  what differs, plain, hovered and focused
 #   website-compare.sh use <folder> <name>    use the main features of that build
 set -euo pipefail
+# These would point the Convex command at a real deployment.
+unset CONVEX_DEPLOY_KEY CONVEX_DEPLOYMENT CONVEX_DEPLOYMENT_TOKEN CONVEX_OVERRIDE_ACCESS_TOKEN CONVEX_SELF_HOSTED_URL CONVEX_SELF_HOSTED_ADMIN_KEY CONVEX_URL
 HERE="$(cd "$(dirname "$0")" && pwd)/website-compare"
 REPO="$(cd "$(dirname "$0")/../../../.." && pwd)"
 # Playwright is not a dependency here; borrow the one of a cpk-ui checkout next door.

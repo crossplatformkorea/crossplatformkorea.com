@@ -29,8 +29,9 @@ choices and record them in the PR. These still need the maintainer:
 ## 1. Take Stock
 
 1. `git status`, stashes and branches first. Someone may be halfway through
-   something: do not delete, stash or commit work you did not make. Then update
-   `main` and create a `feat/<kebab-case>` branch.
+   something: do not delete, stash or commit work you did not make, and use a
+   separate worktree when the checkout holds any. Then fetch and create a
+   `feat/<kebab-case>` branch from `origin/main`.
 2. Read `AGENTS.md`, `CONTRIBUTING.md`, `docs/deployment.md` and `$project-workflows`, `.github/workflows` and the last release notes. They outrank
    this file where they disagree; then correct this file.
 3. Read the previous pass: merged PRs whose body names this skill, with what they
@@ -143,6 +144,7 @@ $S/website-auth.sh <folder>                        # every way to sign in; needs
 $S/website-local.sh stop <folder>
 ```
 
+Commit before you switch to `main` for the "before" build, or your changes come along.
 `website-compare.sh` and `website-auth.sh` need Playwright, which is not a dependency
 here: they use the one in a `cpk-ui` checkout beside this repository, or the folder in
 `PLAYWRIGHT`. Run `website-auth.sh` after every change to sign-in. GitHub and the mail
@@ -150,31 +152,41 @@ server are stand-ins there; a real account stays for the maintainer to try.
 
 ## 7. Ship
 
+Before the merge, in the PR:
+
+- A new Convex variable is set on production first, with the maintainer.
+- Correct this file where the run showed a wrong or missing step. What only shows
+  after the merge gets a small PR of its own.
+
+Then:
+
 1. Open one PR and name this skill in its body, so the next pass finds it. List the
    fixes by effect on a user, the version table, and what stays unverified.
 2. When the checks are green, read the review comments and fix the real ones. If
    the review bot is rate limited, say so and read the diff once more yourself.
-   Then squash merge with `--delete-branch` and `--match-head-commit <sha>`. Never
-   skip hooks and never turn on auto-merge.
-3. Set a new Convex variable on production before the merge, with the maintainer. A push
-   to `main` deploys Convex first and then Hosting; watch both runs, and Deploy Docs when
-   the docs changed.
-4. Confirm it from outside: open https://crossplatformkorea.com, a post,
+3. Squash merge with `--delete-branch` and `--match-head-commit <sha>`. Never skip
+   hooks and never turn on auto-merge.
+4. Watch the runs that this merge starts; the `paths` of each workflow say which.
+   `apps/web` and `convex` deploy Convex first and then Hosting, `apps/docs` deploys the
+   docs, and skills or notes alone deploy nothing.
+5. Confirm it from outside: open https://crossplatformkorea.com, a post,
    https://doc.crossplatformkorea.com and the old address `crossplatformkorea.hyo.dev`,
    and look for console errors. Read only.
-5. Run a data migration after the deploy, twice: the second run should find nothing.
+6. Run a data migration after the deploy, twice: the second run should find nothing.
 
 ## 8. Finish
 
-1. Close PRs that the merge replaced and issues that the release fixed, each with a
-   short comment that names the version.
-2. Before deleting any other branch, check that nothing is lost: its PR is merged,
-   or its diff to `main` is empty.
+1. Close your own or a bot's PRs that the merge replaced, and issues that the release
+   fixed, each with a short comment that names the version. Somebody else's PR is the
+   maintainer's decision.
+2. Delete this pass's branch here and on GitHub. Delete another leftover branch only
+   when its tip now is the head commit of its merged PR
+   (`gh pr view <branch> --json state,headRefOid`). Leave every other one and name it
+   in the report.
 3. Stop the servers, simulators and browser tabs you started, and remove temporary
-   folders. Return to `main` and fast-forward it. `git status` is clean, `HEAD`
-   equals `origin/main`, and no other branch is left.
-4. Correct this file where the run showed a wrong or missing step, in the same PR.
-5. Report in the language of the request: what got better and why it matters,
+   folders and your worktree. Return to `main` and fast-forward it: `git status` is
+   clean and `HEAD` equals `origin/main`.
+4. Report in the language of the request: what got better and why it matters,
    what is live with its link, what was not verified, and what waits for a decision.
 
 ## Lessons

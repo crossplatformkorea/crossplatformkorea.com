@@ -4,7 +4,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require(process.env.PLAYWRIGHT);
 const [, , dist, port, out] = process.argv; const only = process.env.ONLY && new RegExp(process.env.ONLY);
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.webp': 'image/webp' };
-http.createServer((q, r) => { let f = path.join(dist, decodeURIComponent(q.url.split('?')[0])); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(dist, 'index.html'); r.setHeader('content-type', types[path.extname(f)] || 'application/octet-stream'); fs.createReadStream(f).pipe(r); }).listen(port);
+http.createServer((q, r) => { let f = path.join(dist, path.posix.normalize('/' + decodeURIComponent(q.url.split('?')[0]))); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(dist, 'index.html'); r.setHeader('content-type', types[path.extname(f)] || 'application/octet-stream'); fs.createReadStream(f).pipe(r); }).listen(port, '127.0.0.1');
 const S = JSON.parse(fs.readFileSync('state.json')); const base = `http://localhost:${port}`;
 const sleep = (n) => new Promise((r) => setTimeout(r, n));
 const takeToken = async () => { const { ConvexHttpClient } = await import('convex/browser'); const { anyApi } = await import('convex/server'); return await new ConvexHttpClient('http://127.0.0.1:3210').mutation(anyApi.localtest.enter, { userId: S.userId }); };
@@ -29,5 +29,5 @@ const takeToken = async () => { const { ConvexHttpClient } = await import('conve
   const m = await mk(390);
   await step('phone menu', async () => { await m.goto(base + '/posts'); await m.getByRole('button', { name: '메뉴 열기' }).first().click(); await m.locator('.navigation-drawer').waitFor(); await sleep(500); await m.screenshot({ path: out + '/phone-menu.png' }); await m.locator('.navigation-drawer').getByRole('link', { name: '쇼케이스' }).first().click(); await m.waitForURL(/showcase/); await m.locator('.navigation-drawer').waitFor({ state: 'detached' }); });
   await step('no sideways scroll', async () => { for (const u of ['/', '/posts', '/showcase', '/feature-request', '/profile', '/chatgpt', '/sign-in']) { await m.goto(base + u); await sleep(700); const o = await m.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (o > 0) throw new Error(u + ' ' + o); } });
-  console.log('passed:', ok.join(', ')); console.log([...new Set(errs)].join('\n')); process.exit(0);
+  console.log('passed:', ok.join(', ')); console.log([...new Set(errs)].join('\n')); await browser.close(); process.exit(errs.length ? 1 : 0);
 })();
