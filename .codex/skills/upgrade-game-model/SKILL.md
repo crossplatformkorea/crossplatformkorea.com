@@ -185,7 +185,8 @@ Then:
    in the report.
 3. Stop the servers, simulators and browser tabs you started, and remove temporary
    folders and your worktree. Return to `main` and fast-forward it: `git status` is
-   clean and `HEAD` equals `origin/main`.
+   clean and `HEAD` equals `origin/main`. A checkout that held someone's work before
+   you came stays exactly as it was; say so in the report.
 4. Report in the language of the request: what got better and why it matters,
    what is live with its link, what was not verified, and what waits for a decision.
 
