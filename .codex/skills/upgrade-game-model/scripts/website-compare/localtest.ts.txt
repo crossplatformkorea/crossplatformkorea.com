@@ -1,0 +1,5 @@
+import { internalMutation } from './_generated/server';
+export const say = internalMutation({
+  args: { conversationId: v.string(), role: v.string(), content: v.string() },
+  handler: async (ctx, a) => { await ctx.db.insert('messages', { ...a, createdAt: new Date().toISOString() } as any); },
+});
