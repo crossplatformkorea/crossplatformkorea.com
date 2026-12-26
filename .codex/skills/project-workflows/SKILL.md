@@ -21,6 +21,8 @@ Read `AGENTS.md` first. The repository layout is:
 - Update a branch from main: use `rebase-main`.
 - Merge and production delivery: use `ship-release`.
 - Announcements and public community copy: use `community-steward`.
+- Going round the site as its users, to repair and improve it: use `loop-enhance`.
+- The whole repository after a new AI model ships: use `upgrade-game-model`.
 
 ## Default validation
 
